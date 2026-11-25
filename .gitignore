@@ -1,0 +1,6 @@
+/anything-go
+/anything-go.exe
+/.anything-go/
+**/.anything-go/
+**/.demo-build/
+__pycache__/
