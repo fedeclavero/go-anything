@@ -302,28 +302,77 @@ func (m manifest) projectPaths(root *os.Root, side string) ([]projectPaths, []st
 }
 
 func takeSnapshot(ctx context.Context, root *os.Root, paths []string, budget int64) ([]fingerprint, error) {
+	type fileFingerprint struct {
+		info os.FileInfo
+		sum  string
+	}
 	result := make([]fingerprint, 0, len(paths))
-	for _, path := range paths {
+	resolvedPaths := make([]string, len(paths))
+	files := make(map[string]fileFingerprint, len(paths))
+	for i, path := range paths {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		limit := min(maxInputBytes, budget)
-		sum, size, err := hashRegular(root, path, limit)
+		canonical, info, err := resolvedPath(root, path, false)
 		if err != nil {
 			return nil, fmt.Errorf("input %q: %w", path, err)
 		}
-		budget -= size
-		result = append(result, fingerprint{Path: filepath.ToSlash(path), SHA256: sum})
+		resolvedPaths[i] = canonical
+		entry, exists := files[canonical]
+		if exists {
+			if !os.SameFile(entry.info, info) {
+				return nil, fmt.Errorf("input %q changed identity during snapshot", path)
+			}
+		} else {
+			entry.info = info
+			// Hard links can share one file identity under different canonical
+			// paths. The number of inputs limits this scan to 512 entries.
+			for _, existing := range files {
+				if os.SameFile(existing.info, info) {
+					entry.sum = existing.sum
+					break
+				}
+			}
+			if entry.sum == "" {
+				sum, size, err := hashRegular(root, canonical, info, min(maxInputBytes, budget))
+				if err != nil {
+					return nil, fmt.Errorf("input %q: %w", path, err)
+				}
+				entry.sum = sum
+				budget -= size
+			}
+			files[canonical] = entry
+		}
+		result = append(result, fingerprint{Path: filepath.ToSlash(path), SHA256: entry.sum})
+	}
+	for i, path := range paths {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		canonical, info, err := resolvedPath(root, path, false)
+		if err != nil {
+			return nil, fmt.Errorf("recheck input %q: %w", path, err)
+		}
+		if canonical != resolvedPaths[i] || !os.SameFile(files[canonical].info, info) {
+			return nil, fmt.Errorf("input %q changed identity during snapshot", path)
+		}
 	}
 	return result, nil
 }
 
-func hashRegular(root *os.Root, path string, limit int64) (string, int64, error) {
+func hashRegular(root *os.Root, path string, expected os.FileInfo, limit int64) (string, int64, error) {
 	file, err := openRegular(root, path)
 	if err != nil {
 		return "", 0, err
 	}
 	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return "", 0, err
+	}
+	if !os.SameFile(expected, info) {
+		return "", 0, errors.New("file changed identity before hashing")
+	}
 	hash := sha256.New()
 	size, err := io.Copy(hash, io.LimitReader(file, limit+1))
 	if err != nil {

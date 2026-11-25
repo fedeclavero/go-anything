@@ -34,13 +34,13 @@ func (c commandSpec) executablePath(dir string) string {
 }
 
 func (c commandSpec) resolveProjectPaths(root *os.Root) (projectPaths, error) {
-	dir, err := resolvedPath(root, c.Dir, true)
+	dir, _, err := resolvedPath(root, c.Dir, true)
 	if err != nil {
 		return projectPaths{}, fmt.Errorf("dir: %w", err)
 	}
 	paths := projectPaths{Dir: filepath.ToSlash(dir)}
 	if c.explicitExecutable {
-		executable, err := resolvedPath(root, c.executablePath(dir), false)
+		executable, _, err := resolvedPath(root, c.executablePath(dir), false)
 		if err != nil {
 			return projectPaths{}, fmt.Errorf("executable: %w", err)
 		}
@@ -51,7 +51,13 @@ func (c commandSpec) resolveProjectPaths(root *os.Root) (projectPaths, error) {
 
 func (c commandSpec) launchExecutable(root *os.Root, paths projectPaths) (string, error) {
 	if !c.explicitExecutable {
-		return exec.LookPath(c.Argv[0])
+		path, err := exec.LookPath(c.Argv[0])
+		if err != nil {
+			return "", err
+		}
+		// A relative PATH entry is resolved against the caller's working
+		// directory, which can differ from the scenario's Cmd.Dir.
+		return filepath.Abs(path)
 	}
 	if runtime.GOOS != "windows" {
 		// The executable spelling is observable as $0 in interpreter scripts.
@@ -94,30 +100,30 @@ func (p projectPaths) check(current projectPaths) error {
 	return nil
 }
 
-func resolvedPath(root *os.Root, name string, directory bool) (string, error) {
+func resolvedPath(root *os.Root, name string, directory bool) (string, os.FileInfo, error) {
 	info, err := root.Stat(name)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if err := checkFileType(info, directory); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	path, err := filepath.EvalSymlinks(root.Name() + string(filepath.Separator) + name)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	relative, err := filepath.Rel(root.Name(), path)
 	if err != nil || !filepath.IsLocal(relative) {
-		return "", fmt.Errorf("path %q resolves outside the project root", name)
+		return "", nil, fmt.Errorf("path %q resolves outside the project root", name)
 	}
 	resolved, err := os.Stat(path)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if !os.SameFile(info, resolved) {
-		return "", fmt.Errorf("path %q changed while being resolved", name)
+		return "", nil, fmt.Errorf("path %q changed while being resolved", name)
 	}
-	return relative, nil
+	return relative, info, nil
 }
 
 func observe(ctx context.Context, root *os.Root, input scenario, side string, paths projectPaths, executable string) (observation, error) {

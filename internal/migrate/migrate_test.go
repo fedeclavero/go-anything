@@ -108,6 +108,28 @@ func TestCaptureBeforeCandidateBuildAndPATHResolution(t *testing.T) {
 	}
 }
 
+func TestRelativePATHUsesCallerWorkingDirectory(t *testing.T) {
+	root, command := fixture(t)
+	baseline := command("echo")
+	helper := strings.TrimPrefix(baseline.Argv[0], "./")
+	writeFile(t, root, filepath.Join("caller-bin", helper), readFile(t, root, helper), 0o700)
+	if err := os.Mkdir(filepath.Join(root, "scenario"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(root)
+	t.Setenv("PATH", "caller-bin")
+	t.Setenv("GODEBUG", "execerrdot=0")
+	baseline.Argv[0] = helper
+	baseline.Dir = "scenario"
+	writeJSON(t, root, fixtureManifest, fixtureSpec(baseline, command("echo")))
+	capture(t, root, "baseline")
+	capture(t, root, "candidate")
+	comp, err := Compare(t.Context(), root, fixtureManifest)
+	if err != nil || !comp.Ready {
+		t.Fatalf("expected ready, got %#v (%v)", comp, err)
+	}
+}
+
 func TestCompareRejectsRetargetedProjectPaths(t *testing.T) {
 	t.Run("working directory", func(t *testing.T) {
 		root, command := fixture(t)
@@ -338,6 +360,34 @@ func TestCompareRejectsConflictingSharedInputFingerprints(t *testing.T) {
 	compareError(t, root, "baseline evidence input fingerprints")
 	writeFile(t, root, "shared.txt", []byte("first"), 0o600)
 	compareError(t, root, "candidate evidence input fingerprints")
+}
+
+func TestSnapshotHashesFileAliasesOnce(t *testing.T) {
+	for _, link := range []string{"symbolic", "hard"} {
+		t.Run(link, func(t *testing.T) {
+			root := t.TempDir()
+			payload := []byte("same input bytes")
+			writeFile(t, root, "input.txt", payload, 0o600)
+			if link == "symbolic" {
+				symlink(t, root, "alias.txt", "input.txt")
+			} else if err := os.Link(filepath.Join(root, "input.txt"), filepath.Join(root, "alias.txt")); err != nil {
+				t.Skipf("cannot create hard link: %v", err)
+			}
+			project, err := openProject(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer project.Close()
+			got, err := takeSnapshot(t.Context(), project, []string{"alias.txt", "input.txt"}, int64(len(payload)))
+			want := []fingerprint{
+				{Path: "alias.txt", SHA256: digest(payload)},
+				{Path: "input.txt", SHA256: digest(payload)},
+			}
+			if err != nil || !slices.Equal(got, want) {
+				t.Fatalf("expected one read under exact budget with both names retained, got %#v (%v)", got, err)
+			}
+		})
+	}
 }
 
 func TestVerifyManifestReopensExactBytes(t *testing.T) {
