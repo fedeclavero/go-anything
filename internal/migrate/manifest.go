@@ -1,0 +1,386 @@
+package migrate
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+const (
+	schemaVersion      = 1
+	maxCases           = 64
+	maxManifestBytes   = 1 << 20
+	maxInputFiles      = 256
+	maxInputBytes      = 64 << 20
+	maxInputTotalBytes = 256 << 20
+	defaultTimeoutMS   = 5000
+	maxTimeoutMS       = 60_000
+)
+
+type manifest struct {
+	Version int        `json:"version"`
+	Unit    string     `json:"unit"`
+	Cases   []scenario `json:"cases"`
+}
+
+type scenario struct {
+	ID        string      `json:"id"`
+	Stdin     string      `json:"stdin,omitempty"`
+	TimeoutMS *int        `json:"timeout_ms,omitempty"`
+	Baseline  commandSpec `json:"baseline"`
+	Candidate commandSpec `json:"candidate"`
+}
+
+func (s scenario) timeout() time.Duration {
+	if s.TimeoutMS == nil {
+		return defaultTimeoutMS * time.Millisecond
+	}
+	return time.Duration(*s.TimeoutMS) * time.Millisecond
+}
+
+func (s scenario) command(side string) commandSpec {
+	if side == "baseline" {
+		return s.Baseline
+	}
+	return s.Candidate
+}
+
+type commandSpec struct {
+	Argv   []string `json:"argv"`
+	Dir    string   `json:"dir,omitempty"`
+	Inputs []string `json:"inputs,omitempty"`
+
+	localExecutable string
+}
+
+func loadManifest(root *os.Root, name string) (manifest, string, error) {
+	var m manifest
+	data, err := readRegular(root, name, maxManifestBytes)
+	if err != nil {
+		return m, "", fmt.Errorf("manifest %q: %w", name, err)
+	}
+	if err := decodeStrict(data, &m); err != nil {
+		return m, "", fmt.Errorf("manifest %q: %w", name, err)
+	}
+	if m.Version != schemaVersion {
+		return m, "", fmt.Errorf("manifest version must be %d", schemaVersion)
+	}
+	if !validID(m.Unit) {
+		return m, "", fmt.Errorf("invalid unit ID %q", m.Unit)
+	}
+	if len(m.Cases) == 0 || len(m.Cases) > maxCases {
+		return m, "", fmt.Errorf("manifest must contain 1 to %d cases", maxCases)
+	}
+
+	seen := make(map[string]bool, len(m.Cases))
+	for i := range m.Cases {
+		s := &m.Cases[i]
+		if !validID(s.ID) {
+			return m, "", fmt.Errorf("invalid case ID %q", s.ID)
+		}
+		if seen[s.ID] {
+			return m, "", fmt.Errorf("duplicate case ID %q", s.ID)
+		}
+		seen[s.ID] = true
+		if s.TimeoutMS != nil && (*s.TimeoutMS < 1 || *s.TimeoutMS > maxTimeoutMS) {
+			return m, "", fmt.Errorf("case %q: timeout_ms must be between 1 and %d", s.ID, maxTimeoutMS)
+		}
+		if err := s.Baseline.validate(root); err != nil {
+			return m, "", fmt.Errorf("case %q baseline: %w", s.ID, err)
+		}
+		if err := s.Candidate.validate(root); err != nil {
+			return m, "", fmt.Errorf("case %q candidate: %w", s.ID, err)
+		}
+	}
+	return m, digest(data), nil
+}
+
+func (c *commandSpec) validate(root *os.Root) error {
+	if len(c.Argv) == 0 || c.Argv[0] == "" || c.Argv[0] == "." || c.Argv[0] == ".." {
+		return errors.New("argv must start with an executable name or a local executable path")
+	}
+	for _, arg := range c.Argv {
+		if strings.ContainsRune(arg, 0) {
+			return errors.New("argv contains a NUL byte")
+		}
+	}
+	dir, err := localPath(cmp.Or(c.Dir, "."))
+	if err != nil {
+		return fmt.Errorf("dir: %w", err)
+	}
+	if err := validatePath(root, dir, true); err != nil {
+		return fmt.Errorf("dir: %w", err)
+	}
+	c.Dir = dir
+
+	exe := c.Argv[0]
+	if strings.ContainsAny(exe, "/\\") || hasDrivePrefix(exe) {
+		if pathIsAbsolute(exe) {
+			return fmt.Errorf("executable %q must be relative", exe)
+		}
+		path, err := localPath(filepath.Join(dir, exe))
+		if err != nil {
+			return fmt.Errorf("executable: %w", err)
+		}
+		if err := validatePath(root, path, false); err != nil {
+			return fmt.Errorf("executable: %w", err)
+		}
+		c.localExecutable = path
+	}
+
+	for i, name := range c.Inputs {
+		path, err := localPath(name)
+		if err != nil {
+			return fmt.Errorf("input: %w", err)
+		}
+		if err := validatePath(root, path, false); err != nil {
+			return fmt.Errorf("input: %w", err)
+		}
+		c.Inputs[i] = path
+	}
+	return nil
+}
+
+func localPath(path string) (string, error) {
+	if pathIsAbsolute(path) || !filepath.IsLocal(path) || strings.ContainsRune(path, 0) {
+		return "", fmt.Errorf("path %q must stay within the project root", path)
+	}
+	return filepath.Clean(path), nil
+}
+
+func pathIsAbsolute(path string) bool {
+	return filepath.IsAbs(path) || strings.HasPrefix(path, "\\") || hasDrivePrefix(path)
+}
+
+func hasDrivePrefix(path string) bool {
+	return len(path) >= 2 && path[1] == ':' &&
+		(('a' <= path[0] && path[0] <= 'z') || ('A' <= path[0] && path[0] <= 'Z'))
+}
+
+// A command on the other side may refer to a build product that does not exist yet.
+func validatePath(root *os.Root, path string, directory bool) error {
+	info, err := root.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return checkFileType(info, directory)
+}
+
+func checkFileType(info os.FileInfo, directory bool) error {
+	if directory && !info.IsDir() {
+		return fmt.Errorf("%q is not a directory", info.Name())
+	}
+	if !directory && !info.Mode().IsRegular() {
+		return fmt.Errorf("%q is not a regular file", info.Name())
+	}
+	return nil
+}
+
+func validID(id string) bool {
+	if len(id) == 0 || len(id) > 64 {
+		return false
+	}
+	for i, c := range []byte(id) {
+		if ('a' <= c && c <= 'z') || ('0' <= c && c <= '9') || (i > 0 && c == '-') {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func openProject(root string) (*os.Root, error) {
+	path, err := filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	path, err = filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil, err
+	}
+	return os.OpenRoot(path)
+}
+
+func openRegular(root *os.Root, name string) (*os.File, error) {
+	info, err := root.Stat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%q is not a regular file", name)
+	}
+	file, err := root.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := file.Stat()
+	if err == nil && opened.Mode().IsRegular() && os.SameFile(info, opened) {
+		return file, nil
+	}
+	_ = file.Close()
+	if err != nil {
+		return nil, err
+	}
+	return nil, fmt.Errorf("%q changed while being opened", name)
+}
+
+func readRegular(root *os.Root, name string, limit int64) ([]byte, error) {
+	file, err := openRegular(root, name)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("file exceeds %d bytes", limit)
+	}
+	return data, nil
+}
+
+func digest(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+type fingerprint struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
+}
+
+func (m manifest) inputPaths(side string) ([]string, error) {
+	items := make(map[string]struct{})
+	for _, s := range m.Cases {
+		command := s.command(side)
+		for _, path := range command.Inputs {
+			items[path] = struct{}{}
+		}
+		if command.localExecutable != "" {
+			items[command.localExecutable] = struct{}{}
+		}
+	}
+	if len(items) > maxInputFiles {
+		return nil, fmt.Errorf("%s declares more than %d input files", side, maxInputFiles)
+	}
+	return slices.Sorted(maps.Keys(items)), nil
+}
+
+func takeSnapshot(ctx context.Context, root *os.Root, paths []string) ([]fingerprint, error) {
+	result := make([]fingerprint, 0, len(paths))
+	budget := int64(maxInputTotalBytes)
+	for _, path := range paths {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		limit := min(maxInputBytes, budget)
+		sum, size, err := hashRegular(root, path, limit)
+		if err != nil {
+			return nil, fmt.Errorf("input %q: %w", path, err)
+		}
+		budget -= size
+		result = append(result, fingerprint{Path: filepath.ToSlash(path), SHA256: sum})
+	}
+	return result, nil
+}
+
+func hashRegular(root *os.Root, path string, limit int64) (string, int64, error) {
+	file, err := openRegular(root, path)
+	if err != nil {
+		return "", 0, err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	size, err := io.Copy(hash, io.LimitReader(file, limit+1))
+	if err != nil {
+		return "", 0, err
+	}
+	if size > limit {
+		return "", 0, fmt.Errorf("file exceeds remaining input budget of %d bytes", limit)
+	}
+	return hex.EncodeToString(hash.Sum(nil)), size, nil
+}
+
+// Decoder rejects unknown fields but accepts duplicate and case-folded keys.
+// Check those separately and reject null so zero values cannot hide missing data.
+func decodeStrict(data []byte, dst any) error {
+	if !utf8.Valid(data) {
+		return errors.New("JSON is not UTF-8")
+	}
+	tokens := json.NewDecoder(bytes.NewReader(data))
+	tokens.UseNumber()
+	if err := checkJSONValue(tokens, 0); err != nil {
+		return err
+	}
+	if _, err := tokens.Token(); !errors.Is(err, io.EOF) {
+		if err != nil {
+			return err
+		}
+		return errors.New("unexpected JSON after the first value")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(dst)
+}
+
+func checkJSONValue(decoder *json.Decoder, depth int) error {
+	if depth > 32 {
+		return errors.New("JSON exceeds the nesting limit")
+	}
+	token, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	switch token {
+	case nil:
+		return errors.New("unexpected JSON null")
+	case json.Delim('{'):
+		seen := make(map[string]bool)
+		for decoder.More() {
+			keyToken, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			key, ok := keyToken.(string)
+			if !ok || key == "" || strings.ContainsFunc(key, func(c rune) bool {
+				return c != '_' && (c < 'a' || c > 'z') && (c < '0' || c > '9')
+			}) {
+				return fmt.Errorf("invalid JSON field %q", key)
+			}
+			if seen[key] {
+				return fmt.Errorf("duplicate JSON field %q", key)
+			}
+			seen[key] = true
+			if err := checkJSONValue(decoder, depth+1); err != nil {
+				return err
+			}
+		}
+	case json.Delim('['):
+		for decoder.More() {
+			if err := checkJSONValue(decoder, depth+1); err != nil {
+				return err
+			}
+		}
+	default:
+		return nil
+	}
+	_, err = decoder.Token()
+	return err
+}
