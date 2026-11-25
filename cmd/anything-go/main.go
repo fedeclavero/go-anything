@@ -1,0 +1,151 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/fedeclavero/anything-go/internal/mcpserver"
+	"github.com/fedeclavero/anything-go/internal/migrate"
+)
+
+const version = "0.1.0"
+
+const usage = `Usage: anything-go <command> [options]
+
+Commands:
+  inventory  List source languages and project markers.
+  capture    Run the baseline or candidate cases and write evidence.
+  compare    Compare validated evidence and report any differences.
+  gate       Require matching evidence (0 ready, 1 mismatch, 2 error).
+  mcp        Serve migration tools over MCP stdio.
+  version    Print the version. Also available as --version.
+  help       Show help for a command. Also available as --help.
+
+Run anything-go help <command> for command options.
+`
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	status := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
+	os.Exit(status)
+}
+
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		_, _ = io.WriteString(stdout, usage)
+		return 0
+	}
+	command, args := args[0], args[1:]
+	if command == "help" {
+		if len(args) > 1 {
+			return fail(stderr, command, errors.New("expected at most one command"))
+		}
+		if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
+			_, _ = io.WriteString(stdout, usage)
+			return 0
+		}
+		command, args = args[0], []string{"--help"}
+	}
+	switch command {
+	case "--help", "-h":
+		if len(args) > 0 {
+			return fail(stderr, "help", fmt.Errorf("unexpected argument %q", args[0]))
+		}
+		_, _ = io.WriteString(stdout, usage)
+		return 0
+	case "--version":
+		command = "version"
+	case "inventory", "capture", "compare", "gate", "mcp", "version":
+	default:
+		return fail(stderr, "", fmt.Errorf("unknown command %q (see anything-go --help)", command))
+	}
+
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	var root, manifest, side string
+	var allowExec bool
+	if command != "version" {
+		flags.StringVar(&root, "root", ".", "project root directory")
+	}
+	switch command {
+	case "capture", "compare", "gate":
+		flags.StringVar(&manifest, "manifest", "migration.json", "manifest path relative to the project root")
+	case "mcp":
+		flags.BoolVar(&allowExec, "allow-exec", false, "enable capture of trusted manifests (runs commands and writes evidence)")
+	}
+	if command == "capture" {
+		flags.StringVar(&side, "side", "", "capture side (required, baseline or candidate)")
+	}
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			fmt.Fprintf(stdout, "Usage: anything-go %s", command)
+			if command == "version" {
+				fmt.Fprintln(stdout)
+			} else {
+				fmt.Fprintln(stdout, " [options]")
+				flags.SetOutput(stdout)
+				flags.PrintDefaults()
+			}
+			return 0
+		}
+		return fail(stderr, command, err)
+	}
+	if flags.NArg() > 0 {
+		return fail(stderr, command, fmt.Errorf("unexpected argument %q", flags.Arg(0)))
+	}
+	if command != "version" && root == "" {
+		return fail(stderr, command, errors.New("--root must be a directory path"))
+	}
+
+	var result any
+	var err error
+	status := 0
+	switch command {
+	case "version":
+		_, err = fmt.Fprintln(stdout, version)
+	case "mcp":
+		err = mcpserver.Run(ctx, root, version, allowExec)
+	case "inventory":
+		result, err = migrate.Inventory(ctx, root)
+	case "capture":
+		if side != "baseline" && side != "candidate" {
+			return fail(stderr, command, errors.New("--side must be baseline or candidate"))
+		}
+		result, err = migrate.Capture(ctx, root, manifest, side)
+	case "compare", "gate":
+		var comparison migrate.Comparison
+		comparison, err = migrate.Compare(ctx, root, manifest)
+		result = comparison
+		if command == "gate" && !comparison.Ready {
+			status = 1
+		}
+	}
+	if err != nil {
+		return fail(stderr, command, err)
+	}
+	if result != nil {
+		encoder := json.NewEncoder(stdout)
+		encoder.SetIndent("", "  ")
+		if err := encoder.Encode(result); err != nil {
+			return fail(stderr, command, fmt.Errorf("write result: %w", err))
+		}
+	}
+	return status
+}
+
+func fail(stderr io.Writer, command string, err error) int {
+	if command == "" {
+		fmt.Fprintf(stderr, "anything-go: %v\n", err)
+	} else {
+		fmt.Fprintf(stderr, "anything-go %s: %v\n", command, err)
+	}
+	return 2
+}

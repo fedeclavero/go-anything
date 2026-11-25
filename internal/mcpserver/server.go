@@ -1,0 +1,150 @@
+// Package mcpserver exposes migration tools for a single configured project.
+package mcpserver
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/fedeclavero/anything-go/internal/migrate"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+const manifestProperty = `"manifest": {
+	"type": "string",
+	"description": "Manifest path relative to the configured project root",
+	"minLength": 1,
+	"default": "migration.json"
+}`
+
+type manifestArgs struct {
+	Manifest string `json:"manifest"`
+}
+
+type captureArgs struct {
+	manifestArgs
+	Side string `json:"side"`
+}
+
+// Run serves migration tools on stdio until the client disconnects or ctx ends.
+func Run(ctx context.Context, root, version string, allowExec bool) error {
+	dir, err := openProject(root)
+	if err != nil {
+		return fmt.Errorf("project root: %w", err)
+	}
+	defer dir.Close()
+	path := dir.Name()
+	startup, err := dir.Stat(".")
+	if err != nil {
+		return fmt.Errorf("project root: %w", err)
+	}
+	checkRoot := func() error {
+		current, err := os.Stat(path)
+		if err != nil {
+			return fmt.Errorf("configured project root: %w", err)
+		}
+		if !os.SameFile(startup, current) {
+			return errors.New("configured project root changed since startup. Restart the MCP server")
+		}
+		return nil
+	}
+
+	server := mcp.NewServer(&mcp.Implementation{Name: "anything-go", Version: version}, nil)
+	// The SDK waits for in-flight requests when Run shuts down.
+	server.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(requestCtx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			requestCtx, cancel := context.WithCancel(requestCtx)
+			defer cancel()
+			stop := context.AfterFunc(ctx, cancel)
+			defer stop()
+			return next(requestCtx, method, req)
+		}
+	})
+	readOnly := &mcp.ToolAnnotations{
+		ReadOnlyHint:    true,
+		DestructiveHint: new(false),
+		IdempotentHint:  true,
+		OpenWorldHint:   new(false),
+	}
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "inventory",
+		Description: "List source languages and project markers in the configured project.",
+		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false}`),
+		Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, migrate.InventoryResult, error) {
+		if err := checkRoot(); err != nil {
+			return nil, migrate.InventoryResult{}, err
+		}
+		result, err := migrate.Inventory(ctx, path)
+		return nil, result, err
+	})
+
+	manifestSchema := json.RawMessage(`{
+		"type":"object",
+		"additionalProperties":false,
+		"properties":{` + manifestProperty + `}
+	}`)
+	compare := func(ctx context.Context, _ *mcp.CallToolRequest, args manifestArgs) (*mcp.CallToolResult, migrate.Comparison, error) {
+		if err := checkRoot(); err != nil {
+			return nil, migrate.Comparison{}, err
+		}
+		result, err := migrate.Compare(ctx, path, args.Manifest)
+		return nil, result, err
+	}
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "compare",
+		Description: "Validate both evidence files and report any differences.",
+		InputSchema: manifestSchema,
+		Annotations: readOnly,
+	}, compare)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "gate",
+		Description: "Check migration readiness. A validated mismatch returns ready=false.",
+		InputSchema: manifestSchema,
+		Annotations: readOnly,
+	}, compare)
+
+	if allowExec {
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        "capture",
+			Description: "Execute the selected side of a trusted manifest and write or replace its evidence. The commands may modify files or contact external services.",
+			InputSchema: json.RawMessage(`{
+				"type":"object",
+				"additionalProperties":false,
+				"properties":{
+					` + manifestProperty + `,
+					"side":{"type":"string","enum":["baseline","candidate"]}
+				},
+				"required":["side"]
+			}`),
+			Annotations: &mcp.ToolAnnotations{
+				ReadOnlyHint:    false,
+				DestructiveHint: new(true),
+				IdempotentHint:  false,
+				OpenWorldHint:   new(true),
+			},
+		}, func(ctx context.Context, _ *mcp.CallToolRequest, args captureArgs) (*mcp.CallToolResult, migrate.CaptureResult, error) {
+			if err := checkRoot(); err != nil {
+				return nil, migrate.CaptureResult{}, err
+			}
+			result, err := migrate.Capture(ctx, path, args.Manifest, args.Side)
+			return nil, result, err
+		})
+	}
+	return server.Run(ctx, &mcp.StdioTransport{})
+}
+
+func openProject(root string) (*os.Root, error) {
+	path, err := filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	path, err = filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil, err
+	}
+	return os.OpenRoot(path)
+}
