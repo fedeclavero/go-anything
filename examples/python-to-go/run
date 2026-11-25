@@ -1,0 +1,10 @@
+#!/bin/sh
+# Set IMPLEMENTATION=go to opt in; unset it to roll back to Python.
+set -eu
+case $0 in */*) script_dir=${0%/*} ;; *) script_dir=. ;; esac
+project_dir=$(CDPATH= cd -- "$script_dir" && pwd)
+case ${IMPLEMENTATION:-legacy} in
+  legacy) exec python3 "$project_dir/legacy.py" "$@" ;;
+  go) exec "$project_dir/candidate" "$@" ;;
+  *) echo 'IMPLEMENTATION must be legacy or go' >&2; exit 2 ;;
+esac

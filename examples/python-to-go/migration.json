@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "unit": "message-cli",
+  "cases": [
+    {"id": "empty", "baseline": {"argv": ["python3", "legacy.py"], "inputs": ["legacy.py"]}, "candidate": {"argv": ["./candidate"], "inputs": ["main.go"]}},
+    {"id": "utf8-stdin", "stdin": "¡Hola, 世界!\n", "baseline": {"argv": ["python3", "legacy.py"], "inputs": ["legacy.py"]}, "candidate": {"argv": ["./candidate"], "inputs": ["main.go"]}},
+    {"id": "error", "baseline": {"argv": ["python3", "legacy.py", "fail"], "inputs": ["legacy.py"]}, "candidate": {"argv": ["./candidate", "fail"], "inputs": ["main.go"]}}
+  ]
+}
