@@ -1,6 +1,7 @@
 package migrate
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -21,23 +23,75 @@ type observation struct {
 	exitCode int
 }
 
-func (c commandSpec) launchPaths(root *os.Root) (dir, executable string, err error) {
-	dir, err = resolvedPath(root, c.Dir, true)
+type projectPaths struct {
+	Dir        string `json:"resolved_dir"`
+	Executable string `json:"resolved_executable,omitempty"`
+}
+
+func (c commandSpec) executablePath(dir string) string {
+	// Keep any parent components until symlinks have been resolved.
+	return dir + string(filepath.Separator) + c.Argv[0]
+}
+
+func (c commandSpec) resolveProjectPaths(root *os.Root) (projectPaths, error) {
+	dir, err := resolvedPath(root, c.Dir, true)
 	if err != nil {
-		return "", "", fmt.Errorf("dir: %w", err)
+		return projectPaths{}, fmt.Errorf("dir: %w", err)
 	}
-	if c.localExecutable != "" {
-		executable, err = resolvedPath(root, c.localExecutable, false)
+	paths := projectPaths{Dir: filepath.ToSlash(dir)}
+	if c.explicitExecutable {
+		executable, err := resolvedPath(root, c.executablePath(dir), false)
 		if err != nil {
-			return "", "", fmt.Errorf("executable: %w", err)
+			return projectPaths{}, fmt.Errorf("executable: %w", err)
 		}
-	} else {
-		executable, err = exec.LookPath(c.Argv[0])
-		if err != nil {
-			return "", "", fmt.Errorf("launch: %w", err)
+		paths.Executable = filepath.ToSlash(executable)
+	}
+	return paths, nil
+}
+
+func (c commandSpec) launchExecutable(root *os.Root, paths projectPaths) (string, error) {
+	if !c.explicitExecutable {
+		return exec.LookPath(c.Argv[0])
+	}
+	if runtime.GOOS != "windows" {
+		// The executable spelling is observable as $0 in interpreter scripts.
+		return c.Argv[0], nil
+	}
+	executable := filepath.Join(root.Name(), filepath.FromSlash(paths.Executable))
+	// Go's Windows launcher can append PATHEXT suffixes invisibly. If the
+	// exact path already has a recognized suffix, it passes the path directly.
+	if !windowsExecutableSuffix(c.Argv[0]) || !windowsExecutableSuffix(executable) {
+		return "", errors.New("explicit Windows executable and its target must have a PATHEXT suffix")
+	}
+	return executable, nil
+}
+
+func windowsExecutableSuffix(path string) bool {
+	ext := filepath.Ext(path)
+	for suffix := range strings.SplitSeq(cmp.Or(os.Getenv("PATHEXT"), ".COM;.EXE;.BAT;.CMD"), ";") {
+		if suffix != "" && strings.EqualFold(ext, "."+strings.TrimPrefix(suffix, ".")) {
+			return true
 		}
 	}
-	return dir, executable, nil
+	return false
+}
+
+func (c commandSpec) verifyPaths(root *os.Root, expected projectPaths) error {
+	paths, err := c.resolveProjectPaths(root)
+	if err != nil {
+		return err
+	}
+	return expected.check(paths)
+}
+
+func (p projectPaths) check(current projectPaths) error {
+	if p.Dir != current.Dir {
+		return errors.New("resolved working directory changed")
+	}
+	if p.Executable != current.Executable {
+		return errors.New("resolved local executable changed")
+	}
+	return nil
 }
 
 func resolvedPath(root *os.Root, name string, directory bool) (string, error) {
@@ -48,7 +102,7 @@ func resolvedPath(root *os.Root, name string, directory bool) (string, error) {
 	if err := checkFileType(info, directory); err != nil {
 		return "", err
 	}
-	path, err := filepath.EvalSymlinks(filepath.Join(root.Name(), name))
+	path, err := filepath.EvalSymlinks(root.Name() + string(filepath.Separator) + name)
 	if err != nil {
 		return "", err
 	}
@@ -63,14 +117,13 @@ func resolvedPath(root *os.Root, name string, directory bool) (string, error) {
 	if !os.SameFile(info, resolved) {
 		return "", fmt.Errorf("path %q changed while being resolved", name)
 	}
-	return path, nil
+	return relative, nil
 }
 
-func observe(ctx context.Context, root *os.Root, input scenario, side string) (observation, error) {
+func observe(ctx context.Context, root *os.Root, input scenario, side string, paths projectPaths, executable string) (observation, error) {
 	var result observation
 	spec := input.command(side)
-	dir, executable, err := spec.launchPaths(root)
-	if err != nil {
+	if err := spec.verifyPaths(root, paths); err != nil {
 		return result, err
 	}
 
@@ -80,7 +133,7 @@ func observe(ctx context.Context, root *os.Root, input scenario, side string) (o
 	defer cancel(nil)
 	cmd := exec.CommandContext(runCtx, executable, spec.Argv[1:]...)
 	cmd.Args[0] = spec.Argv[0]
-	cmd.Dir = dir
+	cmd.Dir = filepath.Join(root.Name(), filepath.FromSlash(paths.Dir))
 	cmd.Stdin = strings.NewReader(input.Stdin)
 	cmd.WaitDelay = 250 * time.Millisecond
 

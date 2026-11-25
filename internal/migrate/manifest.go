@@ -13,6 +13,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -20,7 +21,7 @@ import (
 )
 
 const (
-	schemaVersion      = 1
+	manifestVersion    = 1
 	maxCases           = 64
 	maxManifestBytes   = 1 << 20
 	maxInputFiles      = 256
@@ -63,7 +64,7 @@ type commandSpec struct {
 	Dir    string   `json:"dir,omitempty"`
 	Inputs []string `json:"inputs,omitempty"`
 
-	localExecutable string
+	explicitExecutable bool
 }
 
 func loadManifest(root *os.Root, name string) (manifest, string, error) {
@@ -75,8 +76,8 @@ func loadManifest(root *os.Root, name string) (manifest, string, error) {
 	if err := decodeStrict(data, &m); err != nil {
 		return m, "", fmt.Errorf("manifest %q: %w", name, err)
 	}
-	if m.Version != schemaVersion {
-		return m, "", fmt.Errorf("manifest version must be %d", schemaVersion)
+	if m.Version != manifestVersion {
+		return m, "", fmt.Errorf("manifest version must be %d", manifestVersion)
 	}
 	if !validID(m.Unit) {
 		return m, "", fmt.Errorf("invalid unit ID %q", m.Unit)
@@ -127,18 +128,18 @@ func (c *commandSpec) validate(root *os.Root) error {
 	c.Dir = dir
 
 	exe := c.Argv[0]
-	if strings.ContainsAny(exe, "/\\") || hasDrivePrefix(exe) {
-		if pathIsAbsolute(exe) {
-			return fmt.Errorf("executable %q must be relative", exe)
-		}
-		path, err := localPath(filepath.Join(dir, exe))
-		if err != nil {
+	if pathIsAbsolute(exe) {
+		return fmt.Errorf("executable %q must be relative", exe)
+	}
+	if strings.ContainsRune(exe, '/') || (runtime.GOOS == "windows" && strings.ContainsRune(exe, '\\')) {
+		path := c.executablePath(dir)
+		if _, err := localPath(path); err != nil {
 			return fmt.Errorf("executable: %w", err)
 		}
 		if err := validatePath(root, path, false); err != nil {
 			return fmt.Errorf("executable: %w", err)
 		}
-		c.localExecutable = path
+		c.explicitExecutable = true
 	}
 
 	for i, name := range c.Inputs {
@@ -261,31 +262,47 @@ func digest(data []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func verifyManifest(root *os.Root, name, before string) error {
+	data, err := readRegular(root, name, maxManifestBytes)
+	if err != nil {
+		return fmt.Errorf("re-read manifest: %w", err)
+	}
+	if digest(data) != before {
+		return errors.New("manifest changed")
+	}
+	return nil
+}
+
 type fingerprint struct {
 	Path   string `json:"path"`
 	SHA256 string `json:"sha256"`
 }
 
-func (m manifest) inputPaths(side string) ([]string, error) {
+func (m manifest) projectPaths(root *os.Root, side string) ([]projectPaths, []string, error) {
+	cases := make([]projectPaths, 0, len(m.Cases))
 	items := make(map[string]struct{})
 	for _, s := range m.Cases {
 		command := s.command(side)
+		paths, err := command.resolveProjectPaths(root)
+		if err != nil {
+			return nil, nil, fmt.Errorf("case %q %s: %w", s.ID, side, err)
+		}
+		cases = append(cases, paths)
 		for _, path := range command.Inputs {
 			items[path] = struct{}{}
 		}
-		if command.localExecutable != "" {
-			items[command.localExecutable] = struct{}{}
+		if paths.Executable != "" {
+			items[filepath.FromSlash(paths.Executable)] = struct{}{}
 		}
 	}
 	if len(items) > maxInputFiles {
-		return nil, fmt.Errorf("%s declares more than %d input files", side, maxInputFiles)
+		return nil, nil, fmt.Errorf("%s declares more than %d input files", side, maxInputFiles)
 	}
-	return slices.Sorted(maps.Keys(items)), nil
+	return cases, slices.Sorted(maps.Keys(items)), nil
 }
 
-func takeSnapshot(ctx context.Context, root *os.Root, paths []string) ([]fingerprint, error) {
+func takeSnapshot(ctx context.Context, root *os.Root, paths []string, budget int64) ([]fingerprint, error) {
 	result := make([]fingerprint, 0, len(paths))
-	budget := int64(maxInputTotalBytes)
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
 			return nil, err

@@ -108,6 +108,107 @@ func TestCaptureBeforeCandidateBuildAndPATHResolution(t *testing.T) {
 	}
 }
 
+func TestCompareRejectsRetargetedProjectPaths(t *testing.T) {
+	t.Run("working directory", func(t *testing.T) {
+		root, command := fixture(t)
+		helper := strings.TrimPrefix(command("quiet").Argv[0], "./")
+		t.Setenv("PATH", root+string(os.PathListSeparator)+os.Getenv("PATH"))
+		for _, name := range []string{"first", "second"} {
+			if err := os.Mkdir(filepath.Join(root, name), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		symlink(t, root, "current", "first")
+		baseline := command("quiet")
+		baseline.Argv[0] = helper
+		baseline.Dir = "current"
+		writeJSON(t, root, fixtureManifest, fixtureSpec(baseline, command("quiet")))
+		capture(t, root, "baseline")
+		capture(t, root, "candidate")
+
+		if err := os.Remove(filepath.Join(root, "current")); err != nil {
+			t.Fatal(err)
+		}
+		symlink(t, root, "current", "second")
+		compareError(t, root, "working directory changed")
+	})
+
+	t.Run("local executable", func(t *testing.T) {
+		root, command := fixture(t)
+		baseline := command("quiet")
+		helper := strings.TrimPrefix(baseline.Argv[0], "./")
+		copyName := "second" + filepath.Ext(helper)
+		link := "current" + filepath.Ext(helper)
+		writeFile(t, root, copyName, readFile(t, root, helper), 0o700)
+		symlink(t, root, link, helper)
+		baseline.Argv[0] = "./" + link
+		writeJSON(t, root, fixtureManifest, fixtureSpec(baseline, command("quiet")))
+		capture(t, root, "baseline")
+		capture(t, root, "candidate")
+
+		if err := os.Remove(filepath.Join(root, link)); err != nil {
+			t.Fatal(err)
+		}
+		symlink(t, root, link, copyName)
+		compareError(t, root, "local executable changed")
+	})
+}
+
+func TestCapturePreservesShebangExecutableSpelling(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires Unix shebang execution")
+	}
+	root, command := fixture(t)
+	writeFile(t, root, "real/probe.sh", []byte("#!/bin/sh\nprintf '%s' \"$0\"\n"), 0o700)
+	if err := os.Mkdir(filepath.Join(root, "real", "nested"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	symlink(t, root, "current", "real/nested")
+	baseline := commandSpec{Argv: []string{".././probe.sh"}, Dir: "current"}
+	writeJSON(t, root, fixtureManifest, fixtureSpec(baseline, command("quiet")))
+	result := capture(t, root, "baseline")
+
+	var artifact evidence
+	if err := json.Unmarshal(readFile(t, root, result.Evidence), &artifact); err != nil {
+		t.Fatal(err)
+	}
+	recorded := artifact.Cases[0]
+	stdout, err := base64.StdEncoding.DecodeString(*recorded.Stdout)
+	if err != nil || string(stdout) != baseline.Argv[0] || recorded.Dir != "real/nested" || recorded.Executable != "real/probe.sh" ||
+		len(artifact.Inputs) != 1 || artifact.Inputs[0].Path != "real/probe.sh" {
+		t.Fatalf("incorrect shebang observation or project paths: %q %#v %v", stdout, recorded.projectPaths, err)
+	}
+}
+
+func TestWindowsExplicitExecutableRejectsPATHEXTSubstitution(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("requires Windows PATHEXT lookup")
+	}
+	root, command := fixture(t)
+	baseline := command("controlled")
+	helper := strings.TrimPrefix(baseline.Argv[0], "./")
+	data := readFile(t, root, helper)
+	writeFile(t, root, "tool", data, 0o700)
+	writeFile(t, root, "tool.exe", data, 0o700)
+	writeFile(t, root, "tool.exe.com", data, 0o700)
+	for _, test := range []struct {
+		path, pathext string
+	}{
+		{"./tool", ".EXE"},
+		{"./tool.exe", ".COM"},
+	} {
+		baseline.Argv[0] = test.path
+		t.Setenv("PATHEXT", test.pathext)
+		writeJSON(t, root, fixtureManifest, fixtureSpec(baseline, command("quiet")))
+		if _, err := Capture(t.Context(), root, fixtureManifest, "baseline"); err == nil || !strings.Contains(err.Error(), "PATHEXT") {
+			t.Fatalf("expected PATHEXT error for %q, got %v", test.path, err)
+		}
+		if _, err := os.Stat(filepath.Join(root, "runs")); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("ran a substitute executable for %q, stat error = %v", test.path, err)
+		}
+	}
+}
+
 func TestCaptureFailuresPreserveEvidence(t *testing.T) {
 	root, command := fixture(t)
 	m := fixtureSpec(command("controlled"), command("quiet"))
@@ -225,6 +326,42 @@ func TestInputDriftDuringCapture(t *testing.T) {
 	}
 }
 
+func TestCompareRejectsConflictingSharedInputFingerprints(t *testing.T) {
+	root, command := fixture(t)
+	spec := command("quiet")
+	spec.Inputs = []string{"shared.txt"}
+	writeJSON(t, root, fixtureManifest, fixtureSpec(spec, spec))
+	writeFile(t, root, "shared.txt", []byte("first"), 0o600)
+	capture(t, root, "baseline")
+	writeFile(t, root, "shared.txt", []byte("second"), 0o600)
+	capture(t, root, "candidate")
+	compareError(t, root, "baseline evidence input fingerprints")
+	writeFile(t, root, "shared.txt", []byte("first"), 0o600)
+	compareError(t, root, "candidate evidence input fingerprints")
+}
+
+func TestVerifyManifestReopensExactBytes(t *testing.T) {
+	root, command := fixture(t)
+	writeJSON(t, root, fixtureManifest, fixtureSpec(command("quiet"), command("quiet")))
+	project, err := openProject(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer project.Close()
+	_, hash, err := loadManifest(project, fixtureManifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyManifest(project, fixtureManifest, hash); err != nil {
+		t.Fatal(err)
+	}
+	data := readFile(t, root, fixtureManifest)
+	writeFile(t, root, fixtureManifest, append(data, '\n'), 0o600)
+	if err := verifyManifest(project, fixtureManifest, hash); err == nil || !strings.Contains(err.Error(), "manifest changed") {
+		t.Fatalf("expected a changed manifest error, got %v", err)
+	}
+}
+
 func TestCorruptEvidence(t *testing.T) {
 	root, command := fixture(t)
 	m := fixtureSpec(command("quiet"), command("quiet"))
@@ -233,6 +370,16 @@ func TestCorruptEvidence(t *testing.T) {
 	capture(t, root, "baseline")
 	result := capture(t, root, "candidate")
 	original := readFile(t, root, result.Evidence)
+
+	t.Run("valid-base64-with-changed-content", func(t *testing.T) {
+		var artifact evidence
+		if err := json.Unmarshal(original, &artifact); err != nil {
+			t.Fatal(err)
+		}
+		artifact.Cases[0].Stdout = new(base64.StdEncoding.EncodeToString([]byte("changed")))
+		writeJSON(t, root, result.Evidence, artifact)
+		compareError(t, root, "checksum")
+	})
 
 	for _, test := range []struct {
 		name string
@@ -266,7 +413,7 @@ func TestCorruptEvidence(t *testing.T) {
 		name string
 		data []byte
 	}{
-		{"duplicate-key", bytes.Replace(original, []byte(`"version":1`), []byte(`"version":1,"version":1`), 1)},
+		{"duplicate-key", append([]byte(`{"version":2,`), original[1:]...)},
 		{"case-folded-key", bytes.Replace(original, []byte(`"stdout"`), []byte(`"STDOUT"`), 1)},
 		{"missing-key", bytes.Replace(original, []byte(`"exit_code":0,`), nil, 1)},
 		{"unknown-key", append([]byte(`{"unknown":true,`), original[1:]...)},
@@ -446,6 +593,16 @@ func readFile(t *testing.T, root, name string) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+func symlink(t *testing.T, root, name, target string) {
+	t.Helper()
+	if err := os.Symlink(filepath.FromSlash(target), filepath.Join(root, name)); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("cannot create symlink: %v", err)
+		}
+		t.Fatal(err)
+	}
 }
 
 func TestMigrationFixtureProcess(t *testing.T) {

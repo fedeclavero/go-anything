@@ -12,12 +12,14 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 )
 
 const (
 	evidenceDir      = ".anything-go"
+	evidenceVersion  = 2
 	maxEvidenceBytes = 16 << 20
 )
 
@@ -55,9 +57,11 @@ type evidence struct {
 	ManifestSHA256 string         `json:"manifest_sha256"`
 	Inputs         []fingerprint  `json:"inputs"`
 	Cases          []recordedCase `json:"cases"`
+	ChecksumSHA256 string         `json:"checksum_sha256,omitempty"`
 }
 
 type recordedCase struct {
+	projectPaths
 	ID       string  `json:"id"`
 	ExitCode *int    `json:"exit_code"`
 	Stdout   *string `json:"stdout"`
@@ -92,34 +96,37 @@ func Capture(ctx context.Context, root, manifestPath, side string) (CaptureResul
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return CaptureResult{}, fmt.Errorf("evidence for %q: %w", m.Unit, err)
 	}
-	paths, err := m.inputPaths(side)
+	commands, inputPaths, err := m.projectPaths(project, side)
 	if err != nil {
 		return CaptureResult{}, err
 	}
-	inputs, err := takeSnapshot(ctx, project, paths)
-	if err != nil {
-		return CaptureResult{}, err
-	}
-	for _, s := range m.Cases {
-		if _, _, err := s.command(side).launchPaths(project); err != nil {
-			return CaptureResult{}, fmt.Errorf("case %q %s: %w", s.ID, side, err)
+	executables := make([]string, len(commands))
+	for i, s := range m.Cases {
+		executable, err := s.command(side).launchExecutable(project, commands[i])
+		if err != nil {
+			return CaptureResult{}, fmt.Errorf("case %q %s launch: %w", s.ID, side, err)
 		}
+		executables[i] = executable
+	}
+	inputs, err := takeSnapshot(ctx, project, inputPaths, maxInputTotalBytes)
+	if err != nil {
+		return CaptureResult{}, err
 	}
 
 	artifact := evidence{
-		Version: schemaVersion, Unit: m.Unit, Side: side, ManifestSHA256: manifestHash,
+		Version: evidenceVersion, Unit: m.Unit, Side: side, ManifestSHA256: manifestHash,
 		Inputs: inputs, Cases: make([]recordedCase, 0, len(m.Cases)),
 	}
 	result := CaptureResult{
 		Unit: m.Unit, Side: side, Evidence: evidenceDir + "/" + m.Unit + "/" + side + ".json",
 		Cases: make([]CaptureCase, 0, len(m.Cases)),
 	}
-	for _, s := range m.Cases {
-		first, err := observe(ctx, project, s, side)
+	for i, s := range m.Cases {
+		first, err := observe(ctx, project, s, side, commands[i], executables[i])
 		if err != nil {
 			return CaptureResult{}, fmt.Errorf("case %q %s run 1: %w", s.ID, side, err)
 		}
-		second, err := observe(ctx, project, s, side)
+		second, err := observe(ctx, project, s, side, commands[i], executables[i])
 		if err != nil {
 			return CaptureResult{}, fmt.Errorf("case %q %s run 2: %w", s.ID, side, err)
 		}
@@ -127,7 +134,8 @@ func Capture(ctx context.Context, root, manifestPath, side string) (CaptureResul
 			return CaptureResult{}, fmt.Errorf("case %q %s produced unstable outcomes", s.ID, side)
 		}
 		artifact.Cases = append(artifact.Cases, recordedCase{
-			ID: s.ID, ExitCode: new(first.exitCode),
+			projectPaths: commands[i],
+			ID:           s.ID, ExitCode: new(first.exitCode),
 			Stdout: new(base64.StdEncoding.EncodeToString(first.stdout)),
 			Stderr: new(base64.StdEncoding.EncodeToString(first.stderr)),
 		})
@@ -135,19 +143,18 @@ func Capture(ctx context.Context, root, manifestPath, side string) (CaptureResul
 			ID: s.ID, ExitCode: first.exitCode, StdoutBytes: len(first.stdout), StderrBytes: len(first.stderr),
 		})
 	}
-	after, err := takeSnapshot(ctx, project, paths)
+	after, err := takeSnapshot(ctx, project, inputPaths, maxInputTotalBytes)
 	if err != nil {
 		return CaptureResult{}, err
 	}
 	if !slices.Equal(inputs, after) {
 		return CaptureResult{}, errors.New("project inputs changed during capture")
 	}
-	data, err := readRegular(project, manifestPath, maxManifestBytes)
-	if err != nil {
-		return CaptureResult{}, fmt.Errorf("re-read manifest: %w", err)
+	if err := verifyCasePaths(project, m, artifact); err != nil {
+		return CaptureResult{}, fmt.Errorf("during capture: %w", err)
 	}
-	if digest(data) != manifestHash {
-		return CaptureResult{}, errors.New("manifest changed during capture")
+	if err := verifyManifest(project, manifestPath, manifestHash); err != nil {
+		return CaptureResult{}, fmt.Errorf("during capture: %w", err)
 	}
 	if err := publishEvidence(ctx, project, artifact); err != nil {
 		return CaptureResult{}, fmt.Errorf("publish %s evidence: %w", side, err)
@@ -179,15 +186,15 @@ func Compare(ctx context.Context, root, manifestPath string) (Comparison, error)
 		return Comparison{}, fmt.Errorf("evidence for %q: %w", m.Unit, err)
 	}
 	defer dir.Close()
-	baseline, err := readEvidence(ctx, project, dir, m, manifestHash, "baseline")
+	baseline, err := readEvidence(dir, m, manifestHash, "baseline")
 	if err != nil {
 		return Comparison{}, fmt.Errorf("baseline evidence: %w", err)
 	}
-	candidate, err := readEvidence(ctx, project, dir, m, manifestHash, "candidate")
+	candidate, err := readEvidence(dir, m, manifestHash, "candidate")
 	if err != nil {
 		return Comparison{}, fmt.Errorf("candidate evidence: %w", err)
 	}
-	if err := ctx.Err(); err != nil {
+	if err := verifyCurrentInputs(ctx, project, m, baseline, candidate); err != nil {
 		return Comparison{}, err
 	}
 
@@ -207,10 +214,21 @@ func Compare(ctx context.Context, root, manifestPath string) (Comparison, error)
 		comparison.Ready = comparison.Ready && len(result.Mismatches) == 0
 		comparison.Cases = append(comparison.Cases, result)
 	}
+	for _, artifact := range []evidence{baseline, candidate} {
+		if err := verifyCasePaths(project, m, artifact); err != nil {
+			return Comparison{}, fmt.Errorf("%s evidence is stale: %w", artifact.Side, err)
+		}
+	}
+	if err := verifyManifest(project, manifestPath, manifestHash); err != nil {
+		return Comparison{}, fmt.Errorf("during comparison: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return Comparison{}, err
+	}
 	return comparison, nil
 }
 
-func readEvidence(ctx context.Context, project, dir *os.Root, m manifest, manifestHash, side string) (evidence, error) {
+func readEvidence(dir *os.Root, m manifest, manifestHash, side string) (evidence, error) {
 	var artifact evidence
 	name := side + ".json"
 	info, err := dir.Lstat(name)
@@ -227,7 +245,7 @@ func readEvidence(ctx context.Context, project, dir *os.Root, m manifest, manife
 	if err := decodeStrict(data, &artifact); err != nil {
 		return artifact, err
 	}
-	if artifact.Version != schemaVersion || artifact.Unit != m.Unit || artifact.Side != side {
+	if artifact.Version != evidenceVersion || artifact.Unit != m.Unit || artifact.Side != side {
 		return artifact, errors.New("unexpected evidence version, unit, or side")
 	}
 	if !validDigest(artifact.ManifestSHA256) {
@@ -247,31 +265,95 @@ func readEvidence(ctx context.Context, project, dir *os.Root, m manifest, manife
 			!validStream(recorded.Stdout) || !validStream(recorded.Stderr) {
 			return artifact, fmt.Errorf("case %q has an invalid or incomplete outcome", recorded.ID)
 		}
-		commandDir := m.Cases[i].command(side).Dir
-		if _, err := resolvedPath(project, commandDir, true); err != nil {
-			return artifact, fmt.Errorf("case %q dir: %w", recorded.ID, err)
+		hasLocalExecutable := recorded.Executable != ""
+		if recorded.Dir == "" || hasLocalExecutable != m.Cases[i].command(side).explicitExecutable {
+			return artifact, fmt.Errorf("case %q has missing or unexpected project paths", recorded.ID)
 		}
 	}
-	if artifact.Inputs == nil {
-		return artifact, errors.New("missing evidence input fingerprints")
+	if artifact.Inputs == nil || len(artifact.Inputs) > maxInputFiles {
+		return artifact, errors.New("invalid evidence input list")
 	}
 	for _, input := range artifact.Inputs {
 		if input.Path == "" || !validDigest(input.SHA256) {
 			return artifact, errors.New("invalid evidence input fingerprint")
 		}
 	}
-	paths, err := m.inputPaths(side)
+	checksum, err := artifact.checksum()
 	if err != nil {
 		return artifact, err
 	}
-	current, err := takeSnapshot(ctx, project, paths)
-	if err != nil {
-		return artifact, err
-	}
-	if !slices.Equal(artifact.Inputs, current) {
-		return artifact, errors.New("evidence input fingerprints are stale or incomplete")
+	if artifact.ChecksumSHA256 != checksum {
+		return artifact, errors.New("evidence checksum is missing or does not match")
 	}
 	return artifact, nil
+}
+
+func verifyCurrentInputs(ctx context.Context, project *os.Root, m manifest, baseline, candidate evidence) error {
+	baselineCommands, baselinePaths, err := m.projectPaths(project, "baseline")
+	if err != nil {
+		return err
+	}
+	candidateCommands, candidatePaths, err := m.projectPaths(project, "candidate")
+	if err != nil {
+		return err
+	}
+	for i, paths := range baselineCommands {
+		if err := baseline.Cases[i].projectPaths.check(paths); err != nil {
+			return fmt.Errorf("baseline evidence case %q is stale: %w", baseline.Cases[i].ID, err)
+		}
+	}
+	for i, paths := range candidateCommands {
+		if err := candidate.Cases[i].projectPaths.check(paths); err != nil {
+			return fmt.Errorf("candidate evidence case %q is stale: %w", candidate.Cases[i].ID, err)
+		}
+	}
+	paths := append(slices.Clone(baselinePaths), candidatePaths...)
+	slices.Sort(paths)
+	current, err := takeSnapshot(ctx, project, slices.Compact(paths), 2*maxInputTotalBytes)
+	if err != nil {
+		return err
+	}
+	byPath := make(map[string]fingerprint, len(current))
+	for _, input := range current {
+		byPath[input.Path] = input
+	}
+	if !matchingInputs(baseline.Inputs, baselinePaths, byPath) {
+		return errors.New("baseline evidence input fingerprints are stale or incomplete")
+	}
+	if !matchingInputs(candidate.Inputs, candidatePaths, byPath) {
+		return errors.New("candidate evidence input fingerprints are stale or incomplete")
+	}
+	return nil
+}
+
+func matchingInputs(recorded []fingerprint, paths []string, current map[string]fingerprint) bool {
+	if len(recorded) != len(paths) {
+		return false
+	}
+	for i, path := range paths {
+		if recorded[i] != current[filepath.ToSlash(path)] {
+			return false
+		}
+	}
+	return true
+}
+
+func verifyCasePaths(project *os.Root, m manifest, artifact evidence) error {
+	for i, recorded := range artifact.Cases {
+		if err := m.Cases[i].command(artifact.Side).verifyPaths(project, recorded.projectPaths); err != nil {
+			return fmt.Errorf("case %q: %w", recorded.ID, err)
+		}
+	}
+	return nil
+}
+
+func (a evidence) checksum() (string, error) {
+	a.ChecksumSHA256 = ""
+	payload, err := json.Marshal(a)
+	if err != nil {
+		return "", err
+	}
+	return digest(payload), nil
 }
 
 func validDigest(value string) bool {
@@ -332,6 +414,11 @@ func publishEvidence(ctx context.Context, project *os.Root, artifact evidence) e
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	checksum, err := artifact.checksum()
+	if err != nil {
+		return err
+	}
+	artifact.ChecksumSHA256 = checksum
 	data, err := json.Marshal(artifact)
 	if err != nil {
 		return err
