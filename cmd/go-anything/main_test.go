@@ -10,12 +10,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/fedeclavero/anything-go/internal/migrate"
+	"github.com/fedeclavero/go-anything/internal/migrate"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -25,10 +26,10 @@ func TestBinary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	binary := filepath.Join(t.TempDir(), "anything-go"+filepath.Ext(self))
+	binary := filepath.Join(t.TempDir(), "go-anything"+filepath.Ext(self))
 	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, ".")
 	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build anything-go: %v\n%s", err, output)
+		t.Fatalf("build go-anything: %v\n%s", err, output)
 	}
 
 	t.Run("CLI", func(t *testing.T) {
@@ -39,13 +40,19 @@ func TestBinary(t *testing.T) {
 			t.Fatalf("unexpected inventory: %+v", inventory)
 		}
 		for _, command := range []string{"version", "--version"} {
-			if got := runBinary(t, binary, root, 0, "", command); string(got) != "0.1.0\n" {
+			if got := runBinary(t, binary, root, 0, "", command); string(got) != version+"\n" {
 				t.Fatalf("unexpected %s output: %s", command, got)
 			}
 		}
-		for _, args := range [][]string{nil, {"help"}, {"--help"}, {"help", "capture"}, {"mcp", "--help"}} {
-			if got := runBinary(t, binary, root, 0, "", args...); !bytes.Contains(got, []byte("Usage: anything-go")) {
+		for _, args := range [][]string{nil, {"help"}, {"--help"}, {"help", "capture"}, {"mcp", "--help"}, {"skill", "--help"}} {
+			if got := runBinary(t, binary, root, 0, "", args...); !bytes.Contains(got, []byte("Usage: go-anything")) {
 				t.Fatalf("unexpected %v help: %s", args, got)
+			}
+		}
+		guide := string(runBinary(t, binary, root, 0, "", "skill"))
+		for _, link := range []string{"https://go.dev/doc/", "https://context7.com/docs/installation"} {
+			if !strings.Contains(guide, link) {
+				t.Fatalf("skill is missing %s", link)
 			}
 		}
 		runBinary(t, binary, root, 2, "unknown command", "unknown")
@@ -79,10 +86,39 @@ func TestBinary(t *testing.T) {
 		assertComparison(t, comparison, true)
 	})
 
+	t.Run("HTTP migration", func(t *testing.T) {
+		if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+			t.Skip("the example uses POSIX tools and is checked on Linux and macOS")
+		}
+		if err := exec.CommandContext(t.Context(), "node", "-e", "if (!globalThis.fetch) process.exit(1)").Run(); err != nil {
+			t.Skip("the example requires Node.js with fetch")
+		}
+		script := filepath.Join("..", "..", "examples", "node-http-to-go", "verify.sh")
+		if output, err := exec.CommandContext(t.Context(), "sh", script, binary).CombinedOutput(); err != nil {
+			t.Fatalf("verify HTTP migration: %v\n%s", err, output)
+		}
+	})
+
 	t.Run("MCP default", func(t *testing.T) {
 		root := fixtureProject(t, self, "migration.json", "fixed")
 		session, ctx := connectToolSession(t, binary, root)
 		assertTools(t, session, ctx, false)
+		const uri = "go-anything://workflow/skill"
+		resources, err := session.ListResources(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(resources.Resources) != 1 || resources.Resources[0].URI != uri {
+			t.Fatalf("unexpected MCP resources: %+v", resources)
+		}
+		guide, err := session.ReadResource(ctx, &mcp.ReadResourceParams{URI: uri})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(guide.Contents) != 1 || guide.Contents[0].MIMEType != "text/markdown" ||
+			guide.Contents[0].Text != string(runBinary(t, binary, root, 0, "", "skill")) {
+			t.Fatal("MCP did not serve the CLI migration skill")
+		}
 		inventory := callResult[migrate.InventoryResult](t, session, ctx, "inventory", nil)
 		if !slices.Contains(inventory.Languages, migrate.LanguageCount{Language: "Go", Files: 1}) {
 			t.Fatalf("unexpected inventory: %+v", inventory)
@@ -198,7 +234,7 @@ func connectToolSession(t *testing.T, binary, root string, options ...string) (*
 	cmd := exec.Command(binary, append([]string{"mcp", "--root", filepath.Base(root)}, options...)...)
 	cmd.Dir = filepath.Dir(root)
 	cmd.Stderr = os.Stderr
-	client := mcp.NewClient(&mcp.Implementation{Name: "anything-go-test", Version: "0.1.0"}, nil)
+	client := mcp.NewClient(&mcp.Implementation{Name: "go-anything-test", Version: "0.2.0"}, nil)
 	session, err := client.Connect(ctx, &mcp.CommandTransport{Command: cmd}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -208,7 +244,7 @@ func connectToolSession(t *testing.T, binary, root string, options ...string) (*
 			t.Error(err)
 		}
 	})
-	if info := session.InitializeResult().ServerInfo; info.Name != "anything-go" || info.Version != "0.1.0" {
+	if info := session.InitializeResult().ServerInfo; info.Name != "go-anything" || info.Version != version {
 		t.Fatalf("unexpected MCP server: %+v", info)
 	}
 	return session, ctx
@@ -301,7 +337,7 @@ func fixtureProject(t *testing.T, self, manifestName, baselineMode string) strin
 		t.Fatal(err)
 	}
 	argv := func(mode string) []string {
-		return []string{"./" + helper, "-test.run=^TestFixtureSubprocess$", "--", "anything-go-fixture", mode}
+		return []string{"./" + helper, "-test.run=^TestFixtureSubprocess$", "--", "go-anything-fixture", mode}
 	}
 	manifest, err := json.Marshal(map[string]any{
 		"version": 1, "unit": "demo", "cases": []map[string]any{{
@@ -356,7 +392,7 @@ func canDial(address string) bool {
 
 func TestFixtureSubprocess(t *testing.T) {
 	index := slices.Index(os.Args, "--")
-	if index < 0 || len(os.Args) != index+3 || os.Args[index+1] != "anything-go-fixture" {
+	if index < 0 || len(os.Args) != index+3 || os.Args[index+1] != "go-anything-fixture" {
 		return
 	}
 	output := "matching output"

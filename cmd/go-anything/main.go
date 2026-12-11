@@ -11,15 +11,17 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/fedeclavero/anything-go/internal/mcpserver"
-	"github.com/fedeclavero/anything-go/internal/migrate"
+	"github.com/fedeclavero/go-anything/internal/mcpserver"
+	"github.com/fedeclavero/go-anything/internal/migrate"
+	"github.com/fedeclavero/go-anything/skills/go-anything"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
-const usage = `Usage: anything-go <command> [options]
+const usage = `Usage: go-anything <command> [options]
 
 Commands:
+  skill      Print the migration workflow for a coding agent.
   inventory  List source languages and project markers.
   capture    Run the baseline or candidate cases and write evidence.
   compare    Compare validated evidence and report any differences.
@@ -28,7 +30,7 @@ Commands:
   version    Print the version. Also available as --version.
   help       Show help for a command. Also available as --help.
 
-Run anything-go help <command> for command options.
+Run go-anything help <command> for command options.
 `
 
 func main() {
@@ -63,16 +65,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "--version":
 		command = "version"
-	case "inventory", "capture", "compare", "gate", "mcp", "version":
+	case "inventory", "capture", "compare", "gate", "mcp", "skill", "version":
 	default:
-		return fail(stderr, "", fmt.Errorf("unknown command %q (see anything-go --help)", command))
+		return fail(stderr, "", fmt.Errorf("unknown command %q (see go-anything --help)", command))
 	}
 
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	var root, manifest, side string
 	var allowExec bool
-	if command != "version" {
+	hasRoot := command != "version" && command != "skill"
+	if hasRoot {
 		flags.StringVar(&root, "root", ".", "project root directory")
 	}
 	switch command {
@@ -86,8 +89,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			fmt.Fprintf(stdout, "Usage: anything-go %s", command)
-			if command == "version" {
+			fmt.Fprintf(stdout, "Usage: go-anything %s", command)
+			if !hasRoot {
 				fmt.Fprintln(stdout)
 			} else {
 				fmt.Fprintln(stdout, " [options]")
@@ -101,7 +104,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if flags.NArg() > 0 {
 		return fail(stderr, command, fmt.Errorf("unexpected argument %q", flags.Arg(0)))
 	}
-	if command != "version" && root == "" {
+	if hasRoot && root == "" {
 		return fail(stderr, command, errors.New("--root must be a directory path"))
 	}
 
@@ -111,6 +114,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	switch command {
 	case "version":
 		_, err = fmt.Fprintln(stdout, version)
+	case "skill":
+		_, err = io.WriteString(stdout, skill.Markdown)
 	case "mcp":
 		err = mcpserver.Run(ctx, root, version, allowExec)
 	case "inventory":
@@ -143,9 +148,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 func fail(stderr io.Writer, command string, err error) int {
 	if command == "" {
-		fmt.Fprintf(stderr, "anything-go: %v\n", err)
+		fmt.Fprintf(stderr, "go-anything: %v\n", err)
 	} else {
-		fmt.Fprintf(stderr, "anything-go %s: %v\n", command, err)
+		fmt.Fprintf(stderr, "go-anything %s: %v\n", command, err)
 	}
 	return 2
 }

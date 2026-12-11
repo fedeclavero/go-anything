@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "unit": "echo-http",
+  "cases": [
+    {
+      "id": "binary-echo",
+      "stdin": "{\"method\":\"POST\",\"path\":\"/echo?source=test\",\"body\":\"/wDwn5iACg==\"}",
+      "expected_exit_code": 0,
+      "baseline": {"argv": ["node", "probe.mjs", "node", "legacy.mjs"], "inputs": ["probe.mjs", "legacy.mjs"]},
+      "candidate": {"argv": ["node", "probe.mjs", "./candidate"], "inputs": ["probe.mjs", "main.go", "candidate"]}
+    },
+    {
+      "id": "empty-body",
+      "stdin": "{\"method\":\"POST\",\"path\":\"/echo\",\"body\":\"\"}",
+      "expected_exit_code": 0,
+      "baseline": {"argv": ["node", "probe.mjs", "node", "legacy.mjs"], "inputs": ["probe.mjs", "legacy.mjs"]},
+      "candidate": {"argv": ["node", "probe.mjs", "./candidate"], "inputs": ["probe.mjs", "main.go", "candidate"]}
+    },
+    {
+      "id": "method-not-allowed",
+      "stdin": "{\"method\":\"GET\",\"path\":\"/echo\"}",
+      "expected_exit_code": 0,
+      "baseline": {"argv": ["node", "probe.mjs", "node", "legacy.mjs"], "inputs": ["probe.mjs", "legacy.mjs"]},
+      "candidate": {"argv": ["node", "probe.mjs", "./candidate"], "inputs": ["probe.mjs", "main.go", "candidate"]}
+    },
+    {
+      "id": "missing-route",
+      "stdin": "{\"method\":\"GET\",\"path\":\"/missing\"}",
+      "expected_exit_code": 0,
+      "baseline": {"argv": ["node", "probe.mjs", "node", "legacy.mjs"], "inputs": ["probe.mjs", "legacy.mjs"]},
+      "candidate": {"argv": ["node", "probe.mjs", "./candidate"], "inputs": ["probe.mjs", "main.go", "candidate"]}
+    }
+  ]
+}

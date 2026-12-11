@@ -15,11 +15,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            go: '1.26.0'
+            go_file: go.mod
           - os: ubuntu-latest
-            go: '1.27.x'
+            go_version: stable
           - os: macos-latest
-            go: '1.27.x'
+            go_version: stable
     runs-on: ${{ matrix.os }}
     env:
       GOTOOLCHAIN: local
@@ -27,10 +27,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
-          go-version: ${{ matrix.go }}
+          go-version: ${{ matrix.go_version }}
+          go-version-file: ${{ matrix.go_file }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
       - name: Check formatting
-        run: test -z "$(gofmt -l cmd internal examples)"
+        run: test -z "$(gofmt -l cmd internal examples skills)"
       - run: go vet ./...
       - run: go test -race ./...
-      - name: Verify example migration
+      - name: Verify Python CLI migration
         run: bash examples/python-to-go/demo.sh

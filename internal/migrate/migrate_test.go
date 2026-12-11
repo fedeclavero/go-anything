@@ -278,7 +278,7 @@ func TestCaptureFailuresPreserveEvidence(t *testing.T) {
 		}
 	})
 	t.Run("launch", func(t *testing.T) {
-		m.Cases[0].Baseline.Argv[0] = "anything-go-missing-command-728ab342"
+		m.Cases[0].Baseline.Argv[0] = "go-anything-missing-command-728ab342"
 		writeJSON(t, root, fixtureManifest, m)
 		_, err := Capture(t.Context(), root, fixtureManifest, "baseline")
 		if err == nil || !strings.Contains(err.Error(), "launch") {
@@ -486,6 +486,7 @@ func TestManifestValidationBeforeExecution(t *testing.T) {
 		{"duplicate", func(m *manifest) { m.Cases[1].ID = m.Cases[0].ID }},
 		{"bad-last-case", func(m *manifest) { m.Cases[1].ID = "Case" }},
 		{"missing-last-argv", func(m *manifest) { m.Cases[1].Candidate.Argv = []string{} }},
+		{"negative-expected-exit", func(m *manifest) { m.Cases[1].ExpectedExitCode = new(-1) }},
 		{"zero-timeout", func(m *manifest) { m.Cases[1].TimeoutMS = new(0) }},
 		{"max-timeout", func(m *manifest) { m.Cases[1].TimeoutMS = new(maxTimeoutMS + 1) }},
 		{"escaping-dir", func(m *manifest) { m.Cases[1].Candidate.Dir = "../" }},
@@ -596,7 +597,7 @@ func fixture(t *testing.T) (string, func(mode string) commandSpec) {
 	}
 	writeFile(t, root, name, data, 0o700)
 	return root, func(mode string) commandSpec {
-		return commandSpec{Argv: []string{"./" + name, "-test.run=^TestMigrationFixtureProcess$", "--", "anything-go-fixture", mode}}
+		return commandSpec{Argv: []string{"./" + name, "-test.run=^TestMigrationFixtureProcess$", "--", "go-anything-fixture", mode}}
 	}
 }
 
@@ -657,7 +658,7 @@ func symlink(t *testing.T, root, name, target string) {
 
 func TestMigrationFixtureProcess(t *testing.T) {
 	index := slices.Index(os.Args, "--")
-	if index == -1 || len(os.Args) != index+3 || os.Args[index+1] != "anything-go-fixture" {
+	if index == -1 || len(os.Args) != index+3 || os.Args[index+1] != "go-anything-fixture" {
 		return
 	}
 	mode := os.Args[index+2]
@@ -700,7 +701,7 @@ func TestMigrationFixtureProcess(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		child := exec.CommandContext(t.Context(), executable, "-test.run=^TestMigrationFixtureProcess$", "--", "anything-go-fixture", "sleep")
+		child := exec.CommandContext(t.Context(), executable, "-test.run=^TestMigrationFixtureProcess$", "--", "go-anything-fixture", "sleep")
 		child.Stdout = os.Stdout
 		child.Stderr = os.Stderr
 		if err := child.Start(); err != nil {

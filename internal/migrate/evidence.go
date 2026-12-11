@@ -133,6 +133,9 @@ func Capture(ctx context.Context, root, manifestPath, side string) (CaptureResul
 		if first.exitCode != second.exitCode || !bytes.Equal(first.stdout, second.stdout) || !bytes.Equal(first.stderr, second.stderr) {
 			return CaptureResult{}, fmt.Errorf("case %q %s produced unstable outcomes", s.ID, side)
 		}
+		if s.ExpectedExitCode != nil && first.exitCode != *s.ExpectedExitCode {
+			return CaptureResult{}, fmt.Errorf("case %q %s exited with %d, expected %d", s.ID, side, first.exitCode, *s.ExpectedExitCode)
+		}
 		artifact.Cases = append(artifact.Cases, recordedCase{
 			projectPaths: commands[i],
 			ID:           s.ID, ExitCode: new(first.exitCode),
@@ -258,15 +261,19 @@ func readEvidence(dir *os.Root, m manifest, manifestHash, side string) (evidence
 		return artifact, errors.New("evidence has an incomplete or unexpected case list")
 	}
 	for i, recorded := range artifact.Cases {
-		if recorded.ID != m.Cases[i].ID {
-			return artifact, fmt.Errorf("evidence case %d must be %q", i+1, m.Cases[i].ID)
+		scenario := m.Cases[i]
+		if recorded.ID != scenario.ID {
+			return artifact, fmt.Errorf("evidence case %d must be %q", i+1, scenario.ID)
 		}
 		if recorded.ExitCode == nil || *recorded.ExitCode < 0 ||
 			!validStream(recorded.Stdout) || !validStream(recorded.Stderr) {
 			return artifact, fmt.Errorf("case %q has an invalid or incomplete outcome", recorded.ID)
 		}
+		if scenario.ExpectedExitCode != nil && *recorded.ExitCode != *scenario.ExpectedExitCode {
+			return artifact, fmt.Errorf("case %q has an unexpected exit code", recorded.ID)
+		}
 		hasLocalExecutable := recorded.Executable != ""
-		if recorded.Dir == "" || hasLocalExecutable != m.Cases[i].command(side).explicitExecutable {
+		if recorded.Dir == "" || hasLocalExecutable != scenario.command(side).explicitExecutable {
 			return artifact, fmt.Errorf("case %q has missing or unexpected project paths", recorded.ID)
 		}
 	}

@@ -38,11 +38,12 @@ type manifest struct {
 }
 
 type scenario struct {
-	ID        string      `json:"id"`
-	Stdin     string      `json:"stdin,omitempty"`
-	TimeoutMS *int        `json:"timeout_ms,omitempty"`
-	Baseline  commandSpec `json:"baseline"`
-	Candidate commandSpec `json:"candidate"`
+	ID               string      `json:"id"`
+	Stdin            string      `json:"stdin,omitempty"`
+	TimeoutMS        *int        `json:"timeout_ms,omitempty"`
+	ExpectedExitCode *int        `json:"expected_exit_code,omitempty"`
+	Baseline         commandSpec `json:"baseline"`
+	Candidate        commandSpec `json:"candidate"`
 }
 
 func (s scenario) timeout() time.Duration {
@@ -98,6 +99,9 @@ func loadManifest(root *os.Root, name string) (manifest, string, error) {
 		seen[s.ID] = true
 		if s.TimeoutMS != nil && (*s.TimeoutMS < 1 || *s.TimeoutMS > maxTimeoutMS) {
 			return m, "", fmt.Errorf("case %q: timeout_ms must be between 1 and %d", s.ID, maxTimeoutMS)
+		}
+		if s.ExpectedExitCode != nil && *s.ExpectedExitCode < 0 {
+			return m, "", fmt.Errorf("case %q: expected_exit_code must be nonnegative", s.ID)
 		}
 		if err := s.Baseline.validate(root); err != nil {
 			return m, "", fmt.Errorf("case %q baseline: %w", s.ID, err)

@@ -9,7 +9,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fedeclavero/anything-go/internal/migrate"
+	"github.com/fedeclavero/go-anything/internal/migrate"
+	"github.com/fedeclavero/go-anything/skills/go-anything"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -52,7 +53,22 @@ func Run(ctx context.Context, root, version string, allowExec bool) error {
 		return nil
 	}
 
-	server := mcp.NewServer(&mcp.Implementation{Name: "anything-go", Version: version}, nil)
+	const skillURI = "go-anything://workflow/skill"
+	const skillMIME = "text/markdown"
+	server := mcp.NewServer(&mcp.Implementation{Name: "go-anything", Version: version}, &mcp.ServerOptions{
+		Instructions: "Before porting code, read " + skillURI + " or run go-anything skill for the workflow and current documentation sources.",
+	})
+	server.AddResource(&mcp.Resource{
+		URI:         skillURI,
+		Name:        "migration-skill",
+		Title:       "Go Anything migration workflow",
+		Description: "Plan, port, and verify a migration to Go.",
+		MIMEType:    skillMIME,
+	}, func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+		return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{
+			URI: skillURI, MIMEType: skillMIME, Text: skill.Markdown,
+		}}}, nil
+	})
 	// The SDK waits for in-flight requests when Run shuts down.
 	server.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(requestCtx context.Context, method string, req mcp.Request) (mcp.Result, error) {

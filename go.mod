@@ -1,4 +1,4 @@
-module github.com/fedeclavero/anything-go
+module github.com/fedeclavero/go-anything
 
 go 1.26.0
 

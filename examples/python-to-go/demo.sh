@@ -1,20 +1,20 @@
 #!/bin/sh
-# Usage: ./demo.sh [path-to-anything-go]; requires Go, Python 3 and standard POSIX tools.
+# Usage: ./demo.sh [path-to-go-anything]; requires Go, Python 3 and standard POSIX tools.
 set -eu
 unset IMPLEMENTATION
 example=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repo=$(CDPATH= cd -- "$example/../.." && pwd)
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/anything-go-demo.XXXXXXXX")
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/go-anything-demo.XXXXXXXX")
 trap 'rm -rf "$tmp"' 0
 trap 'exit 1' HUP INT TERM
 mkdir "$tmp/project" "$tmp/release"
 cp "$example/legacy.py" "$example/main.go" "$example/migration.json" "$example/run" "$tmp/project/"
-if [ "$#" -gt 1 ]; then echo 'usage: demo.sh [anything-go binary]' >&2; exit 2; fi
+if [ "$#" -gt 1 ]; then echo 'usage: demo.sh [go-anything binary]' >&2; exit 2; fi
 if [ "$#" -eq 1 ]; then
   case $1 in /*) ag=$1 ;; *) ag=$(pwd)/$1 ;; esac
 else
-  (cd "$repo" && CGO_ENABLED=0 go build -o "$tmp/anything-go" ./cmd/anything-go)
-  ag=$tmp/anything-go
+  (cd "$repo" && CGO_ENABLED=0 go build -o "$tmp/go-anything" ./cmd/go-anything)
+  ag=$tmp/go-anything
 fi
 p=$tmp/project
 "$ag" inventory --root "$p"
