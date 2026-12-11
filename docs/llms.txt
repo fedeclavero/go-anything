@@ -1,0 +1,21 @@
+# Go Anything by fedeclavero
+
+> Go Anything (formerly Anything Go) is an open-source Go migration CLI, workflow skill, and stdio MCP server. A coding agent writes the Go implementation. The CLI runs observations against the original and the candidate and compares the recorded outputs.
+
+The source language is independent of the recorder when both implementations can expose the same behavior through a direct command or test driver. The gate is limited to the recorded cases and compares stdout, stderr, and exit status. Tests should include important external effects separately or serialize them in the driver output.
+
+## Documentation
+
+- [Project home](https://fedeclavero.github.io/go-anything/): Scope, getting started, and frequently asked questions.
+- [Migration workflow](https://fedeclavero.github.io/go-anything/workflow/): Characterization, documentation lookups, capture, and rollout.
+- [Migration skill](https://raw.githubusercontent.com/fedeclavero/go-anything/refs/heads/main/skills/go-anything/SKILL.md): Agent workflow also printed by go-anything skill.
+- [Verification](https://fedeclavero.github.io/go-anything/verification/): Versioned commands, observed results, and test scope.
+- [Español](https://fedeclavero.github.io/go-anything/es/): Guía y documentación en español.
+- [Sitemap](https://fedeclavero.github.io/go-anything/sitemap.xml): List of public documentation pages and language alternatives.
+
+## Source and releases
+
+- [GitHub repository](https://github.com/fedeclavero/go-anything): Source, license, examples, and issues.
+- [Current releases](https://github.com/fedeclavero/go-anything/releases): Tagged builds and install paths.
+- [Go documentation](https://go.dev/doc/): Official language and toolchain guidance.
+- [Context7 installation](https://context7.com/docs/installation): Optional version-specific docs for coding agents.

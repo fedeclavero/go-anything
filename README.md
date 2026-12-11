@@ -1,6 +1,10 @@
 # Go Anything
 
-Migrate a function, library, command, or service to Go one unit at a time. Your coding agent writes the port. Go Anything runs the original and the Go replacement against the same cases and checks whether the observed behavior matches.
+![Go Anything. Migrate code to Go with a coding agent and verify the result.](docs/assets/cover.webp)
+
+Go Anything, formerly Anything Go, is an open-source CLI, MCP server, and coding agent skill for migrating code to Go. Port a function, library, command, or service from any source language with behavior you can exercise. Your agent writes the port and Go Anything compares the original and the Go replacement on the same cases.
+
+[Project site](https://fedeclavero.github.io/go-anything/) · [Migration workflow](https://fedeclavero.github.io/go-anything/workflow/) · [Reproducible tests](https://fedeclavero.github.io/go-anything/verification/) · [Español](https://fedeclavero.github.io/go-anything/es/)
 
 ## Use with an agent
 
@@ -73,3 +77,5 @@ Go y sus bibliotecas cambian. Te recomendamos [instalar Context7 MCP](https://co
 ## License and acknowledgments
 
 Go Anything is available under the [MIT License](LICENSE). The incremental migration workflow was inspired by [Rust Anything](https://github.com/erkamyaman/rust-anything). The MCP server uses the [official Go SDK](https://github.com/modelcontextprotocol/go-sdk).
+
+The workshop graphics adapt the Go Gopher designed by Renee French. [Artwork credits and prompts](docs/assets/ARTWORK.md).

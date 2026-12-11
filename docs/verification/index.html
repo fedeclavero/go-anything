@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reproducible Go migration tests | Go Anything</title>
+  <meta name="description" content="Reproduce the Python CLI and Node.js HTTP migrations and see what Go Anything records, compares, and rejects.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://fedeclavero.github.io/go-anything/verification/">
+  <link rel="alternate" hreflang="en" href="https://fedeclavero.github.io/go-anything/verification/">
+  <link rel="alternate" hreflang="es" href="https://fedeclavero.github.io/go-anything/es/pruebas/">
+  <link rel="alternate" hreflang="x-default" href="https://fedeclavero.github.io/go-anything/verification/">
+  <link rel="icon" href="/go-anything/assets/favicon.svg" type="image/svg+xml">
+  <link rel="sitemap" href="https://fedeclavero.github.io/go-anything/sitemap.xml" type="application/xml">
+  <link rel="stylesheet" href="/go-anything/assets/site.css">
+  <meta property="og:site_name" content="Go Anything">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="es_AR">
+  <meta property="og:title" content="Reproducible Go migration tests | Go Anything">
+  <meta property="og:description" content="Reproduce the Python CLI and Node.js HTTP migrations and see what Go Anything records, compares, and rejects.">
+  <meta property="og:url" content="https://fedeclavero.github.io/go-anything/verification/">
+  <meta property="og:image" content="https://fedeclavero.github.io/go-anything/assets/social-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="631">
+  <meta property="og:image:alt" content="Go Anything with the Go gopher at a migration workbench">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://fedeclavero.github.io/go-anything/#website","url":"https://fedeclavero.github.io/go-anything/","name":"Go Anything","inLanguage":["en","es"]},{"@type":"SoftwareSourceCode","@id":"https://fedeclavero.github.io/go-anything/#source","name":"Go Anything","alternateName":"Anything Go","url":"https://fedeclavero.github.io/go-anything/","codeRepository":"https://github.com/fedeclavero/go-anything","programmingLanguage":"Go","license":"https://github.com/fedeclavero/go-anything/blob/main/LICENSE","author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"description":"An open-source CLI and skill for migrating code to Go with a coding agent. Compare the original and the Go port with reproducible tests."},{"@type":"TechArticle","@id":"https://fedeclavero.github.io/go-anything/verification/#page","url":"https://fedeclavero.github.io/go-anything/verification/","headline":"Reproducible Go migration tests","description":"Reproduce the Python CLI and Node.js HTTP migrations and see what Go Anything records, compares, and rejects.","inLanguage":"en","isPartOf":{"@id":"https://fedeclavero.github.io/go-anything/#website"},"about":{"@id":"https://fedeclavero.github.io/go-anything/#source"},"author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"mainEntityOfPage":"https://fedeclavero.github.io/go-anything/verification/"}]}</script>
+  <script src="/go-anything/assets/site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="wordmark" href="/go-anything/"><span class="mark" aria-hidden="true">&gt;_</span>Go Anything</a>
+      <nav aria-label="Main navigation"><ul class="navlist"><li><a href="/go-anything/">Overview</a></li><li><a href="/go-anything/workflow/">Workflow</a></li><li><a href="/go-anything/verification/" aria-current="page">Test results</a></li><li><a href="https://github.com/fedeclavero/go-anything">GitHub</a></li><li><a href="/go-anything/es/pruebas/" lang="es" hreflang="es" data-language="es">Español</a></li></ul></nav>
+    </div>
+  </header>
+  <aside class="language-note" data-language-note hidden>
+    <div class="wrap">
+      <a href="/go-anything/es/pruebas/" hreflang="es" lang="es">Leé esta página en español</a>
+      <button type="button" data-language-dismiss>Continue in English</button>
+    </div>
+  </aside>
+  <main id="main">
+
+    <div class="wrap title">
+      <h1>Reproducible migration tests</h1>
+      <p class="lede">Version 0.2.0 verifies a Python CLI and a Node.js HTTP service. Both examples compare the original with the Go port and test whether a deliberate change is caught.</p>
+    </div>
+    <section class="wrap section split">
+      <div>
+        <h2>Results for v0.2.0</h2>
+        <table>
+          <caption>Cases from the published migration manifests.</caption>
+          <thead><tr><th scope="col">Migration</th><th scope="col">Matches</th><th scope="col">Observed cases</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="https://github.com/fedeclavero/go-anything/tree/v0.2.0/examples/python-to-go">Python CLI</a></th><td>3 of 3</td><td>Empty input, Unicode, and a stable nonzero exit.</td></tr>
+            <tr><th scope="row"><a href="https://github.com/fedeclavero/go-anything/tree/v0.2.0/examples/node-http-to-go">Node.js HTTP</a></th><td>4 of 4</td><td>Binary body, empty body, 405, and 404.</td></tr>
+          </tbody>
+        </table>
+        <p><a href="https://github.com/fedeclavero/go-anything/actions/runs/48790557692">View the GitHub Actions run</a></p>
+      </div>
+      <figure><img class="art" src="/go-anything/assets/verified-migrations.webp" width="1200" height="800" alt="Three Python CLI cases and four Node.js HTTP cases matched. Both test suites rejected an intentionally changed build." loading="lazy" decoding="async"><figcaption>The counts cover the cases in the two manifests.</figcaption></figure>
+    </section>
+    <section class="surface"><div class="wrap section-content split">
+      <div class="prose">
+        <h2>Run the examples</h2>
+        <p>Use Go, Python 3, and Node.js with built-in fetch. The scripts execute commands and use temporary files. The HTTP example starts both servers on loopback and checks status, selected headers, and response bytes.</p>
+        <p>The Python CLI also tests opt-in, rollback, and the standalone Go binary. The HTTP example checks that a driver that cannot start the server is rejected during capture.</p>
+      </div>
+      <pre role="region" aria-label="Reproduce the verification" tabindex="0"><code>git clone --branch v0.2.0 https://github.com/fedeclavero/go-anything.git
+cd go-anything
+./examples/python-to-go/demo.sh
+./examples/node-http-to-go/verify.sh</code></pre>
+    </div></section>
+    <section class="wrap section prose">
+      <h2>What the verification covers</h2>
+      <p>The gate compares recorded cases and checks that declared inputs still match their fingerprints. Add integration tests for external effects, dependencies, and production scenarios outside the recorded cases.</p>
+      <p><a href="/go-anything/workflow/">Prepare your own cases</a></p>
+    </section>
+  </main>
+  <footer class="foot"><div class="wrap">
+    <p><a href="https://github.com/fedeclavero/go-anything">fedeclavero/go-anything</a> · <a href="https://github.com/fedeclavero/go-anything/blob/main/LICENSE">MIT</a></p>
+    <ul class="navlist"><li><a href="/go-anything/llms.txt">Agent index</a></li><li><a href="/go-anything/sitemap.xml">Sitemap</a></li><li><a href="https://github.com/fedeclavero/go-anything/blob/main/docs/assets/ARTWORK.md">Artwork credits</a></li></ul>
+  </div></footer>
+</body>
+</html>

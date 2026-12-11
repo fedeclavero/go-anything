@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Go Anything | Migrate code to Go with AI agents</title>
+  <meta name="description" content="An open-source CLI and skill for migrating code to Go with a coding agent. Compare the original and the Go port with reproducible tests.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://fedeclavero.github.io/go-anything/">
+  <link rel="alternate" hreflang="en" href="https://fedeclavero.github.io/go-anything/">
+  <link rel="alternate" hreflang="es" href="https://fedeclavero.github.io/go-anything/es/">
+  <link rel="alternate" hreflang="x-default" href="https://fedeclavero.github.io/go-anything/">
+  <link rel="icon" href="/go-anything/assets/favicon.svg" type="image/svg+xml">
+  <link rel="sitemap" href="https://fedeclavero.github.io/go-anything/sitemap.xml" type="application/xml">
+  <link rel="stylesheet" href="/go-anything/assets/site.css">
+  <meta property="og:site_name" content="Go Anything">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="es_AR">
+  <meta property="og:title" content="Go Anything | Migrate code to Go with AI agents">
+  <meta property="og:description" content="An open-source CLI and skill for migrating code to Go with a coding agent. Compare the original and the Go port with reproducible tests.">
+  <meta property="og:url" content="https://fedeclavero.github.io/go-anything/">
+  <meta property="og:image" content="https://fedeclavero.github.io/go-anything/assets/social-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="631">
+  <meta property="og:image:alt" content="Go Anything with the Go gopher at a migration workbench">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://fedeclavero.github.io/go-anything/#website","url":"https://fedeclavero.github.io/go-anything/","name":"Go Anything","inLanguage":["en","es"]},{"@type":"SoftwareSourceCode","@id":"https://fedeclavero.github.io/go-anything/#source","name":"Go Anything","alternateName":"Anything Go","url":"https://fedeclavero.github.io/go-anything/","codeRepository":"https://github.com/fedeclavero/go-anything","programmingLanguage":"Go","license":"https://github.com/fedeclavero/go-anything/blob/main/LICENSE","author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"description":"An open-source CLI and skill for migrating code to Go with a coding agent. Compare the original and the Go port with reproducible tests."},{"@type":"WebPage","@id":"https://fedeclavero.github.io/go-anything/#page","url":"https://fedeclavero.github.io/go-anything/","name":"Go Anything","description":"An open-source CLI and skill for migrating code to Go with a coding agent. Compare the original and the Go port with reproducible tests.","inLanguage":"en","isPartOf":{"@id":"https://fedeclavero.github.io/go-anything/#website"},"about":{"@id":"https://fedeclavero.github.io/go-anything/#source"}}]}</script>
+  <script src="/go-anything/assets/site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="wordmark" href="/go-anything/"><span class="mark" aria-hidden="true">&gt;_</span>Go Anything</a>
+      <nav aria-label="Main navigation"><ul class="navlist"><li><a href="/go-anything/" aria-current="page">Overview</a></li><li><a href="/go-anything/workflow/">Workflow</a></li><li><a href="/go-anything/verification/">Test results</a></li><li><a href="https://github.com/fedeclavero/go-anything">GitHub</a></li><li><a href="/go-anything/es/" lang="es" hreflang="es" data-language="es">Español</a></li></ul></nav>
+    </div>
+  </header>
+  <aside class="language-note" data-language-note hidden>
+    <div class="wrap">
+      <a href="/go-anything/es/" hreflang="es" lang="es">Leé esta página en español</a>
+      <button type="button" data-language-dismiss>Continue in English</button>
+    </div>
+  </aside>
+  <main id="main">
+
+    <div class="wrap hero">
+      <div class="hero-copy">
+        <h1>Migrate code to Go.</h1>
+        <p class="lede">Go Anything gives your coding agent a workflow for porting code from any language with behavior you can test. The agent writes the Go port and the CLI checks it against the original.</p>
+        <div class="actions">
+          <a class="primary" href="#install">Install the CLI</a>
+          <a href="/go-anything/verification/">See reproducible tests</a>
+        </div>
+      </div>
+      <img class="art" src="/go-anything/assets/migration-workflow.webp" width="1200" height="800" alt="Capture the original, write the Go port, capture the Go build, then compare and gate." srcset="/go-anything/assets/migration-workflow-720.webp 720w, /go-anything/assets/migration-workflow.webp 1200w" sizes="(max-width: 52rem) 95vw, 580px" fetchpriority="high">
+    </div>
+    <section id="install" class="surface">
+      <div class="wrap section-content split">
+        <div>
+          <h2>Start in your own project</h2>
+          <p>Install Go Anything with a toolchain that meets the Go version in the module. Open the project you want to port in your coding agent.</p>
+          <p><a href="https://github.com/fedeclavero/go-anything/blob/main/go.mod">go.mod</a> · <a href="https://github.com/fedeclavero/go-anything/releases">Releases</a></p>
+        </div>
+        <div>
+          <pre role="region" aria-label="Install and read the workflow" tabindex="0"><code>go install github.com/fedeclavero/go-anything/cmd/go-anything@v0.2.0
+go-anything skill</code></pre>
+          <p class="footnote">Tell your agent: “Read the skill, migrate this part to Go, and verify the behavior with the gate.”</p>
+        </div>
+      </div>
+    </section>
+    <section class="wrap section">
+      <h2>What you can migrate</h2>
+      <div class="cards">
+        <article class="card"><h3>Commands and scripts</h3><p>Run both implementations with the same arguments and input.</p></article>
+        <article class="card"><h3>Libraries and services</h3><p>Use a test driver to observe return values, HTTP responses, or state changes.</p></article>
+      </div>
+      <p><a href="/go-anything/workflow/">Read the migration workflow</a></p>
+    </section>
+    <section class="wrap section">
+      <h2>Frequently asked questions</h2>
+      <dl class="faq">
+        <div><dt>Do I need Context7?</dt><dd>It is optional. A configured agent can use it to find docs for the selected version. The official Go documentation is available as the fallback. <a href="https://context7.com/docs/installation">Context7</a> · <a href="https://go.dev/doc/">go.dev/doc</a></dd></div>
+        <div><dt>What does a passing gate prove?</dt><dd>The recorded cases matched on stdout, stderr, and exit code. Include any effects needed to validate the change in your test contract.</dd></div>
+        <div><dt>Does the port have to be an optimization?</dt><dd>Use it to learn Go, ship a different artifact, or maintain one codebase. Performance is a goal you can choose and measure separately.</dd></div>
+        <div><dt>What happened to Anything Go?</dt><dd>The project by fedeclavero adopted the name Go Anything in <a href="https://github.com/fedeclavero/go-anything/releases/tag/v0.2.0">v0.2.0</a>.</dd></div>
+      </dl>
+    </section>
+  </main>
+  <footer class="foot"><div class="wrap">
+    <p><a href="https://github.com/fedeclavero/go-anything">fedeclavero/go-anything</a> · <a href="https://github.com/fedeclavero/go-anything/blob/main/LICENSE">MIT</a></p>
+    <ul class="navlist"><li><a href="/go-anything/llms.txt">Agent index</a></li><li><a href="/go-anything/sitemap.xml">Sitemap</a></li><li><a href="https://github.com/fedeclavero/go-anything/blob/main/docs/assets/ARTWORK.md">Artwork credits</a></li></ul>
+  </div></footer>
+</body>
+</html>
