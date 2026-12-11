@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Reproducible Go migration tests | Go Anything</title>
-  <meta name="description" content="Reproduce the Python CLI and Node.js HTTP migrations and see what Go Anything records, compares, and rejects.">
+  <meta name="description" content="Reproduce a notes website and API migration from Node.js to Go, and explore earlier Python CLI and Node.js HTTP results.">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="https://fedeclavero.github.io/go-anything/verification/">
   <link rel="alternate" hreflang="en" href="https://fedeclavero.github.io/go-anything/verification/">
@@ -18,14 +19,14 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_AR">
   <meta property="og:title" content="Reproducible Go migration tests | Go Anything">
-  <meta property="og:description" content="Reproduce the Python CLI and Node.js HTTP migrations and see what Go Anything records, compares, and rejects.">
+  <meta property="og:description" content="Reproduce a notes website and API migration from Node.js to Go, and explore earlier Python CLI and Node.js HTTP results.">
   <meta property="og:url" content="https://fedeclavero.github.io/go-anything/verification/">
   <meta property="og:image" content="https://fedeclavero.github.io/go-anything/assets/social-cover.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="631">
   <meta property="og:image:alt" content="Go Anything with the Go gopher at a migration workbench">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://fedeclavero.github.io/go-anything/#website","url":"https://fedeclavero.github.io/go-anything/","name":"Go Anything","inLanguage":["en","es"]},{"@type":"SoftwareSourceCode","@id":"https://fedeclavero.github.io/go-anything/#source","name":"Go Anything","alternateName":"Anything Go","url":"https://fedeclavero.github.io/go-anything/","codeRepository":"https://github.com/fedeclavero/go-anything","programmingLanguage":"Go","license":"https://github.com/fedeclavero/go-anything/blob/main/LICENSE","author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"description":"An open-source CLI and skill for migrating code to Go with a coding agent. Compare the original and the Go port with reproducible tests."},{"@type":"TechArticle","@id":"https://fedeclavero.github.io/go-anything/verification/#page","url":"https://fedeclavero.github.io/go-anything/verification/","headline":"Reproducible Go migration tests","description":"Reproduce the Python CLI and Node.js HTTP migrations and see what Go Anything records, compares, and rejects.","inLanguage":"en","isPartOf":{"@id":"https://fedeclavero.github.io/go-anything/#website"},"about":{"@id":"https://fedeclavero.github.io/go-anything/#source"},"author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"mainEntityOfPage":"https://fedeclavero.github.io/go-anything/verification/"}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://fedeclavero.github.io/go-anything/#website","url":"https://fedeclavero.github.io/go-anything/","name":"Go Anything","inLanguage":["en","es"]},{"@type":"SoftwareSourceCode","@id":"https://fedeclavero.github.io/go-anything/#source","name":"Go Anything","alternateName":"Anything Go","url":"https://fedeclavero.github.io/go-anything/","codeRepository":"https://github.com/fedeclavero/go-anything","programmingLanguage":"Go","license":"https://github.com/fedeclavero/go-anything/blob/main/LICENSE","author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"description":"An open-source migration CLI and skill for coding agents. Port commands, services, and whole applications to Go and verify the behavior against the original."},{"@type":"TechArticle","@id":"https://fedeclavero.github.io/go-anything/verification/#page","url":"https://fedeclavero.github.io/go-anything/verification/","headline":"Reproducible migration tests","description":"Reproduce a notes website and API migration from Node.js to Go, and explore earlier Python CLI and Node.js HTTP results.","inLanguage":"en","isPartOf":{"@id":"https://fedeclavero.github.io/go-anything/#website"},"about":{"@id":"https://fedeclavero.github.io/go-anything/#source"},"author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"mainEntityOfPage":"https://fedeclavero.github.io/go-anything/verification/"}]}</script>
   <script src="/go-anything/assets/site.js" defer></script>
 </head>
 <body>
@@ -43,12 +44,46 @@
     </div>
   </aside>
   <main id="main">
-
-    <div class="wrap title">
-      <h1>Reproducible migration tests</h1>
-      <p class="lede">Version 0.2.0 verifies a Python CLI and a Node.js HTTP service. Both examples compare the original with the Go port and test whether a deliberate change is caught.</p>
+    <div class="scene">
+      <div class="wrap title">
+        <h1>Reproducible migration tests</h1>
+        <p class="lede">We migrated a notes website and API from Node.js to Go. The verification compares what the app serves and what happens when a note is saved and read back.</p>
+      </div>
     </div>
-    <section class="wrap section split">
+    <section id="notes-app" class="wrap section split ruled">
+      <div>
+        <h2>Notes website and API</h2>
+        <p>The <a href="https://github.com/fedeclavero/go-anything/tree/v0.3.0/examples/notes-app-to-go">notes-app-to-go</a> example includes the original server and a Go binary with embedded web assets. All six version 0.3.0 cases matched.</p>
+        <dl class="metrics">
+          <div><dt>Notes API</dt><dd>3</dd></div>
+          <div><dt>Web UI</dt><dd>2</dd></div>
+          <div><dt>Integration</dt><dd>1</dd></div>
+        </dl>
+        <p>The integration case makes four requests to the same loopback server. It loads the page and script, saves a Unicode note, and reads it back.</p>
+      </div>
+      <div>
+        <h3>What the verification confirmed</h3>
+        <ul class="choices">
+          <li>Two passing units leave the app gate incomplete when integration evidence is missing.</li>
+          <li>The Go binary and CLI passed the same sequence in a clean directory with no Node.js on <code>PATH</code> and no original source files.</li>
+          <li>A build that accepts a note but loses its state passed both unit manifests and failed integration.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="surface">
+      <div class="wrap section-content split">
+        <div>
+          <h2>Verify the whole app</h2>
+          <p>Use Go, Node.js, and a POSIX shell to run the comparison. Node.js runs the original implementation.</p>
+        </div>
+        <div>
+          <pre role="region" aria-label="Reproduce the notes app migration" tabindex="0"><code>git clone --branch v0.3.0 https://github.com/fedeclavero/go-anything.git
+cd go-anything
+./examples/notes-app-to-go/verify.sh</code></pre>
+        </div>
+      </div>
+    </section>
+    <section class="wrap section split ruled">
       <div>
         <h2>Results for v0.2.0</h2>
         <table>
@@ -61,22 +96,22 @@
         </table>
         <p><a href="https://github.com/fedeclavero/go-anything/actions/runs/48790557692">View the GitHub Actions run</a></p>
       </div>
-      <figure><img class="art" src="/go-anything/assets/verified-migrations.webp" width="1200" height="800" alt="Three Python CLI cases and four Node.js HTTP cases matched. Both test suites rejected an intentionally changed build." loading="lazy" decoding="async"><figcaption>The counts cover the cases in the two manifests.</figcaption></figure>
+      <figure><img class="art" src="/go-anything/assets/verified-migrations.webp" width="1200" height="800" alt="Three Python CLI cases and four Node.js HTTP cases matched. Both test suites rejected an intentionally changed build." loading="lazy" decoding="async"><figcaption>Results from the version 0.2.0 examples.</figcaption></figure>
     </section>
     <section class="surface"><div class="wrap section-content split">
       <div class="prose">
-        <h2>Run the examples</h2>
+        <h2>Run the version 0.2.0 examples</h2>
         <p>Use Go, Python 3, and Node.js with built-in fetch. The scripts execute commands and use temporary files. The HTTP example starts both servers on loopback and checks status, selected headers, and response bytes.</p>
         <p>The Python CLI also tests opt-in, rollback, and the standalone Go binary. The HTTP example checks that a driver that cannot start the server is rejected during capture.</p>
       </div>
-      <pre role="region" aria-label="Reproduce the verification" tabindex="0"><code>git clone --branch v0.2.0 https://github.com/fedeclavero/go-anything.git
+      <div><pre role="region" aria-label="Reproduce the version 0.2.0 tests" tabindex="0"><code>git clone --branch v0.2.0 https://github.com/fedeclavero/go-anything.git
 cd go-anything
 ./examples/python-to-go/demo.sh
-./examples/node-http-to-go/verify.sh</code></pre>
+./examples/node-http-to-go/verify.sh</code></pre></div>
     </div></section>
-    <section class="wrap section prose">
+    <section class="wrap section prose ruled">
       <h2>What the verification covers</h2>
-      <p>The gate compares recorded cases and checks that declared inputs still match their fingerprints. Add integration tests for external effects, dependencies, and production scenarios outside the recorded cases.</p>
+      <p>The gate compares recorded cases and validates the fingerprints of declared files. The HTTP sequence checks the routes used by the browser. Test rendering and interactions in a browser, deployment configuration, and external services separately.</p>
       <p><a href="/go-anything/workflow/">Prepare your own cases</a></p>
     </section>
   </main>

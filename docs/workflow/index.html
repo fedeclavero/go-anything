@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>How to migrate code to Go with an AI agent | Go Anything</title>
-  <meta name="description" content="Learn how to characterize a CLI, library, or HTTP service, build a Go port, and verify the results against the original.">
+  <meta name="color-scheme" content="light dark">
+  <title>How to migrate an app to Go | Go Anything</title>
+  <meta name="description" content="Plan a Go migration with a coding agent. Capture the original, port each unit, and verify the complete application with integration cases.">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="https://fedeclavero.github.io/go-anything/workflow/">
   <link rel="alternate" hreflang="en" href="https://fedeclavero.github.io/go-anything/workflow/">
@@ -17,15 +18,15 @@
   <meta property="og:type" content="website">
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_AR">
-  <meta property="og:title" content="How to migrate code to Go with an AI agent | Go Anything">
-  <meta property="og:description" content="Learn how to characterize a CLI, library, or HTTP service, build a Go port, and verify the results against the original.">
+  <meta property="og:title" content="How to migrate an app to Go | Go Anything">
+  <meta property="og:description" content="Plan a Go migration with a coding agent. Capture the original, port each unit, and verify the complete application with integration cases.">
   <meta property="og:url" content="https://fedeclavero.github.io/go-anything/workflow/">
   <meta property="og:image" content="https://fedeclavero.github.io/go-anything/assets/social-cover.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="631">
   <meta property="og:image:alt" content="Go Anything with the Go gopher at a migration workbench">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://fedeclavero.github.io/go-anything/#website","url":"https://fedeclavero.github.io/go-anything/","name":"Go Anything","inLanguage":["en","es"]},{"@type":"SoftwareSourceCode","@id":"https://fedeclavero.github.io/go-anything/#source","name":"Go Anything","alternateName":"Anything Go","url":"https://fedeclavero.github.io/go-anything/","codeRepository":"https://github.com/fedeclavero/go-anything","programmingLanguage":"Go","license":"https://github.com/fedeclavero/go-anything/blob/main/LICENSE","author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"description":"An open-source CLI and skill for migrating code to Go with a coding agent. Compare the original and the Go port with reproducible tests."},{"@type":"TechArticle","@id":"https://fedeclavero.github.io/go-anything/workflow/#page","url":"https://fedeclavero.github.io/go-anything/workflow/","headline":"How to migrate code to Go with an AI agent","description":"Learn how to characterize a CLI, library, or HTTP service, build a Go port, and verify the results against the original.","inLanguage":"en","isPartOf":{"@id":"https://fedeclavero.github.io/go-anything/#website"},"about":{"@id":"https://fedeclavero.github.io/go-anything/#source"},"author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"mainEntityOfPage":"https://fedeclavero.github.io/go-anything/workflow/"}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://fedeclavero.github.io/go-anything/#website","url":"https://fedeclavero.github.io/go-anything/","name":"Go Anything","inLanguage":["en","es"]},{"@type":"SoftwareSourceCode","@id":"https://fedeclavero.github.io/go-anything/#source","name":"Go Anything","alternateName":"Anything Go","url":"https://fedeclavero.github.io/go-anything/","codeRepository":"https://github.com/fedeclavero/go-anything","programmingLanguage":"Go","license":"https://github.com/fedeclavero/go-anything/blob/main/LICENSE","author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"description":"An open-source migration CLI and skill for coding agents. Port commands, services, and whole applications to Go and verify the behavior against the original."},{"@type":"TechArticle","@id":"https://fedeclavero.github.io/go-anything/workflow/#page","url":"https://fedeclavero.github.io/go-anything/workflow/","headline":"How to migrate an app to Go","description":"Plan a Go migration with a coding agent. Capture the original, port each unit, and verify the complete application with integration cases.","inLanguage":"en","isPartOf":{"@id":"https://fedeclavero.github.io/go-anything/#website"},"about":{"@id":"https://fedeclavero.github.io/go-anything/#source"},"author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"mainEntityOfPage":"https://fedeclavero.github.io/go-anything/workflow/"}]}</script>
   <script src="/go-anything/assets/site.js" defer></script>
 </head>
 <body>
@@ -43,41 +44,57 @@
     </div>
   </aside>
   <main id="main">
-
-    <div class="wrap title">
-      <h1>How to migrate code to Go</h1>
-      <p class="lede">Start by identifying what must keep working. Measure it in the original before writing the Go replacement.</p>
+    <div class="scene">
+      <div class="wrap title">
+        <h1>How to migrate an app to Go</h1>
+        <p class="lede">Describe what must keep working. Your coding agent inventories the project, identifies dependencies, and prepares tests that can run against both versions.</p>
+      </div>
     </div>
-    <section class="wrap section split">
+    <section class="wrap section split ruled">
       <div class="prose">
-        <h2>Define and capture the contract</h2>
+        <h2>Define the plan</h2>
         <ol class="steps">
-          <li>Choose a command, function, endpoint, or job step. For a whole app, track each unit and dependency.</li>
-          <li>Write migration.json with success, error, and boundary cases. If you use a driver, make it emit stable observations, including any relevant side effects.</li>
-          <li>Capture the original and resolve the target Go toolchain. Check the standard library and dependency documentation for that version.</li>
+          <li>Inventory the routes, commands, jobs, and dependencies. Identify the behavior the port must preserve and what it needs to run.</li>
+          <li>Create <code>migration-app.json</code> with ordered units, one case manifest per unit, and a required integration manifest. Record unit dependencies with <code>depends_on</code>.</li>
+          <li>Capture the original behavior before making changes. The agent checks the documentation for your target Go version, then writes, builds, and tests the port.</li>
         </ol>
-        <p><a href="https://github.com/fedeclavero/go-anything/blob/main/skills/go-anything/SKILL.md">SKILL.md</a> · <a href="https://go.dev/doc/toolchain">Go toolchains</a> · <a href="https://go.dev/wiki/CodeReviewComments">Go code review guidance</a></p>
+        <p><a href="https://github.com/fedeclavero/go-anything/blob/v0.3.0/skills/go-anything/SKILL.md">SKILL.md</a> · <a href="https://go.dev/doc/toolchain">Go toolchains</a> · <a href="https://go.dev/wiki/CodeReviewComments">Go code review guidance</a></p>
       </div>
-      <figure><img class="art" src="/go-anything/assets/agent-vs-cli.webp" width="1200" height="800" alt="The coding agent reads documentation and writes, builds and tests the port. The CLI captures both versions, compares them, and fails on differences." loading="lazy" decoding="async"><figcaption>The agent implements the port and the CLI measures the cases.</figcaption></figure>
+      <figure><img class="art" src="/go-anything/assets/agent-vs-cli.webp" width="1200" height="800" alt="The coding agent reads documentation and writes, builds, and tests the port. The CLI captures both versions, compares them, and fails on differences." loading="lazy" decoding="async"><figcaption>The agent implements the port and the CLI measures the cases.</figcaption></figure>
     </section>
-    <section class="surface"><div class="wrap section-content split">
-      <div class="prose">
-        <h2>Implement, compare, and verify</h2>
-        <p>Test and build the port with the target toolchain. If observations differ, fix the cause and capture the candidate again. Check the artifact in its target environment.</p>
-        <p>Gate returns 0 for a match, 1 for a measured difference, and 2 when evidence is missing, stale, or invalid.</p>
+    <section class="surface">
+      <div class="wrap section-content split">
+        <div class="prose">
+          <h2>Compare both versions</h2>
+          <p>Use <code>app status</code> to find the first unfinished unit. Once the port is built, capture it and use <code>app gate</code> to compare the evidence for every unit and integration. When both builds are available, <code>app verify</code> captures both sides and runs the gate in one command.</p>
+          <p>Gate returns 0 when cases match, 1 for a measured difference, and 2 for missing, stale, or invalid evidence.</p>
+        </div>
+        <div>
+          <pre role="region" aria-label="Whole-application migration commands" tabindex="0"><code>go-anything inventory --root .
+go-anything app status
+go-anything app capture --side baseline
+# The agent writes, builds, and tests the Go port.
+go-anything app capture --side candidate
+go-anything app gate</code></pre>
+        </div>
       </div>
-      <pre role="region" aria-label="Migration commands" tabindex="0"><code>go-anything inventory --root .
-go-anything capture --root . --side baseline
-# Implement, test, and build the Go candidate.
-go-anything capture --root . --side candidate
-go-anything compare --root .
-go-anything gate --root .</code></pre>
-    </div></section>
-    <section class="wrap section prose">
+    </section>
+    <section class="wrap section split ruled">
+      <div>
+        <h2>Record HTTP request sequences</h2>
+        <p><code>probe-http</code> uses the Go standard library to start a local loopback server, run requests in order with shared cookies, and record status, selected headers, and exact response bytes. The server prints its port on the first line of stdout.</p>
+        <p>Add browser tests for rendering, accessibility, and interacting with the page. For a standalone app, run the built artifact in its target environment without the original runtime.</p>
+        <p><a href="/go-anything/verification/#notes-app">Reproduce the notes app migration</a></p>
+      </div>
+      <div>
+        <h2>Migrate a single unit</h2>
+        <p>For a command, library, or service, create a <code>migration.json</code> manifest. Run <code>capture --side baseline</code> and <code>capture --side candidate</code> to record each side, then <code>gate</code> to compare the results.</p>
+      </div>
+    </section>
+    <section class="wrap section prose ruled">
       <h2>Use MCP if your client prefers it</h2>
       <pre role="region" aria-label="Start the MCP server" tabindex="0"><code>go-anything mcp --root /absolute/path/to/project</code></pre>
-      <p>The server exposes the skill, inventory, comparison, and gate by default. Enable capture with <code>--allow-exec</code> for a trusted project.</p>
-      <p><a href="/go-anything/verification/">Reproduce the test cases</a></p>
+      <p>The server exposes the skill, inventory, comparison, and gate. Enable capture with <code>--allow-exec</code> for a trusted project.</p>
     </section>
   </main>
   <footer class="foot"><div class="wrap">

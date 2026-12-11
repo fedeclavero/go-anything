@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Go Anything | Migrá código a Go con un agente de IA</title>
-  <meta name="description" content="CLI y guía de código abierto para migrar código a Go con un agente de IA. Compará el original y el reemplazo con pruebas reproducibles.">
+  <meta name="color-scheme" content="light dark">
+  <title>Go Anything | Migrá aplicaciones a Go con un agente</title>
+  <meta name="description" content="CLI y guía de código abierto para migrar comandos, servicios y aplicaciones a Go con un agente. Compará ambos programas con pruebas reproducibles.">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="https://fedeclavero.github.io/go-anything/es/">
   <link rel="alternate" hreflang="en" href="https://fedeclavero.github.io/go-anything/">
@@ -17,15 +18,15 @@
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_AR">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Go Anything | Migrá código a Go con un agente de IA">
-  <meta property="og:description" content="CLI y guía de código abierto para migrar código a Go con un agente de IA. Compará el original y el reemplazo con pruebas reproducibles.">
+  <meta property="og:title" content="Go Anything | Migrá aplicaciones a Go con un agente">
+  <meta property="og:description" content="CLI y guía de código abierto para migrar comandos, servicios y aplicaciones a Go con un agente. Compará ambos programas con pruebas reproducibles.">
   <meta property="og:url" content="https://fedeclavero.github.io/go-anything/es/">
   <meta property="og:image" content="https://fedeclavero.github.io/go-anything/assets/social-cover.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="631">
   <meta property="og:image:alt" content="Go Anything con el gopher de Go en un taller">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://fedeclavero.github.io/go-anything/#website","url":"https://fedeclavero.github.io/go-anything/","name":"Go Anything","inLanguage":["en","es"]},{"@type":"SoftwareSourceCode","@id":"https://fedeclavero.github.io/go-anything/#source","name":"Go Anything","alternateName":"Anything Go","url":"https://fedeclavero.github.io/go-anything/","codeRepository":"https://github.com/fedeclavero/go-anything","programmingLanguage":"Go","license":"https://github.com/fedeclavero/go-anything/blob/main/LICENSE","author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"description":"An open-source CLI and skill for migrating code to Go with a coding agent. Compare the original and the Go port with reproducible tests."},{"@type":"WebPage","@id":"https://fedeclavero.github.io/go-anything/es/#page","url":"https://fedeclavero.github.io/go-anything/es/","name":"Go Anything","description":"CLI y guía de código abierto para migrar código a Go con un agente de IA. Compará el original y el reemplazo con pruebas reproducibles.","inLanguage":"es","isPartOf":{"@id":"https://fedeclavero.github.io/go-anything/#website"},"about":{"@id":"https://fedeclavero.github.io/go-anything/#source"}}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://fedeclavero.github.io/go-anything/#website","url":"https://fedeclavero.github.io/go-anything/","name":"Go Anything","inLanguage":["en","es"]},{"@type":"SoftwareSourceCode","@id":"https://fedeclavero.github.io/go-anything/#source","name":"Go Anything","alternateName":"Anything Go","url":"https://fedeclavero.github.io/go-anything/","codeRepository":"https://github.com/fedeclavero/go-anything","programmingLanguage":"Go","license":"https://github.com/fedeclavero/go-anything/blob/main/LICENSE","author":{"@type":"Person","name":"fedeclavero","url":"https://github.com/fedeclavero"},"description":"An open-source migration CLI and skill for coding agents. Port commands, services, and whole applications to Go and verify the behavior against the original."},{"@type":"WebPage","@id":"https://fedeclavero.github.io/go-anything/es/#page","url":"https://fedeclavero.github.io/go-anything/es/","name":"Go Anything","description":"CLI y guía de código abierto para migrar comandos, servicios y aplicaciones a Go con un agente. Compará ambos programas con pruebas reproducibles.","inLanguage":"es","isPartOf":{"@id":"https://fedeclavero.github.io/go-anything/#website"},"about":{"@id":"https://fedeclavero.github.io/go-anything/#source"}}]}</script>
   <script src="/go-anything/assets/site.js" defer></script>
 </head>
 <body>
@@ -43,46 +44,51 @@
     </div>
   </aside>
   <main id="main">
-
-    <div class="wrap hero">
-      <div class="hero-copy">
-        <h1>Migrá código a Go.</h1>
-        <p class="lede">Go Anything le da a tu agente un flujo para migrar desde cualquier lenguaje con un comportamiento que se pueda probar. El agente escribe el código en Go y la CLI compara los resultados contra el original.</p>
-        <div class="actions">
-          <a class="primary" href="#install">Instalá la CLI</a>
-          <a href="/go-anything/es/pruebas/">Ver pruebas reproducibles</a>
+    <div class="scene">
+      <div class="wrap hero">
+        <div class="hero-copy">
+          <a class="version-link" href="https://github.com/fedeclavero/go-anything/releases/tag/v0.3.0">Versión 0.3.0</a>
+          <h1>Migrá apps a Go.</h1>
+          <p class="lede">Describí qué querés migrar. Tu agente hace el inventario del proyecto y escribe el reemplazo en Go. La CLI registra y compara el comportamiento que definan los casos de prueba.</p>
+          <div class="actions">
+            <a class="primary" href="#install">Instalá la CLI</a>
+            <a href="/go-anything/es/pruebas/">Ver las pruebas</a>
+          </div>
+        </div>
+        <div class="hero-frame">
+          <img class="art" src="/go-anything/assets/migration-workflow.webp" width="1200" height="800" alt="Capturá el original, implementá en Go, capturá el reemplazo y compará los casos." srcset="/go-anything/assets/migration-workflow-720.webp 720w, /go-anything/assets/migration-workflow.webp 1200w" sizes="(max-width: 52rem) 90vw, 610px" fetchpriority="high">
         </div>
       </div>
-      <img class="art" src="/go-anything/assets/migration-workflow.webp" width="1200" height="800" alt="Capturá el original, implementá en Go, capturá el reemplazo y compará los casos." srcset="/go-anything/assets/migration-workflow-720.webp 720w, /go-anything/assets/migration-workflow.webp 1200w" sizes="(max-width: 52rem) 95vw, 580px" fetchpriority="high">
     </div>
     <section id="install" class="surface">
       <div class="wrap section-content split">
         <div>
           <h2>Empezá en tu proyecto</h2>
-          <p>Instalá Go Anything con el requisito de Go que figura en el módulo. Abrí el proyecto que querés migrar con tu agente.</p>
-          <p><a href="https://github.com/fedeclavero/go-anything/blob/main/go.mod">go.mod</a> · <a href="https://github.com/fedeclavero/go-anything/releases">Versiones</a></p>
+          <p>Instalá la CLI con la versión de Go indicada en el módulo. Abrí el proyecto que querés migrar con tu agente.</p>
+          <p><a href="https://github.com/fedeclavero/go-anything/blob/v0.3.0/go.mod">go.mod</a> · <a href="https://github.com/fedeclavero/go-anything/releases">Versiones</a></p>
         </div>
         <div>
-          <pre role="region" aria-label="Instalación y guía" tabindex="0"><code>go install github.com/fedeclavero/go-anything/cmd/go-anything@v0.2.0
+          <pre role="region" aria-label="Instalación y guía" tabindex="0"><code>go install github.com/fedeclavero/go-anything/cmd/go-anything@v0.3.0
 go-anything skill</code></pre>
-          <p class="footnote">Decile a tu agente: «Leé la guía, migrá esta parte a Go y verificá el comportamiento con el gate».</p>
+          <p class="footnote">Decile a tu agente «Leé la guía, migrá esta app a Go y verificá cada unidad y la integración».</p>
         </div>
       </div>
     </section>
-    <section class="wrap section">
+    <section class="wrap section ruled">
       <h2>Qué podés migrar</h2>
       <div class="cards">
-        <article class="card"><h3>Comandos y scripts</h3><p>Ejecutá ambos programas con los mismos argumentos y datos de entrada.</p></article>
-        <article class="card"><h3>Bibliotecas y servicios</h3><p>Usá un adaptador para observar valores de retorno, respuestas HTTP o cambios de estado.</p></article>
+        <article class="card"><h3>Aplicaciones completas</h3><p>Agrupá la interfaz, la API y otros componentes en un plan. Comprobá cada uno y verificá cómo funcionan juntos.</p></article>
+        <article class="card"><h3>Bibliotecas y servicios</h3><p>Usá un adaptador para registrar valores, respuestas HTTP o cambios de estado.</p></article>
+        <article class="card"><h3>Comandos y scripts</h3><p>Ejecutá ambas versiones con los mismos argumentos y datos de entrada.</p></article>
       </div>
       <p><a href="/go-anything/es/flujo/">Ver el flujo de migración</a></p>
     </section>
-    <section class="wrap section">
+    <section class="wrap section ruled">
       <h2>Preguntas frecuentes</h2>
       <dl class="faq">
-        <div><dt>¿Hace falta Context7?</dt><dd>Es opcional. Si está disponible, el agente lo usa para buscar documentación de la versión elegida. También puede continuar con la documentación oficial de Go. <a href="https://context7.com/docs/installation">Context7</a> · <a href="https://go.dev/doc/">go.dev/doc</a></dd></div>
-        <div><dt>¿Qué prueba un gate exitoso?</dt><dd>Los casos registrados coincidieron en salida estándar, salida de error y código de salida. Incluí en los casos cualquier efecto necesario para validar el cambio.</dd></div>
-        <div><dt>¿Tiene que ser una optimización?</dt><dd>Podés migrar para aprender, distribuir un binario o mantener todo en un solo lenguaje. El rendimiento es un requisito si vos lo definís.</dd></div>
+        <div><dt>¿Qué prueba un gate exitoso?</dt><dd>Los casos registrados coincidieron. Para una app, el gate exige evidencia válida de cada unidad y de la integración. Incluí los efectos que quieras verificar en los casos.</dd></div>
+        <div><dt>¿Hace falta Context7?</dt><dd>Es opcional. Si está configurado, el agente puede buscar documentación para la versión elegida. También puede usar la <a href="https://go.dev/doc/">documentación oficial de Go</a>.</dd></div>
+        <div><dt>¿Tiene que ser una optimización?</dt><dd>Podés migrar para aprender, distribuir un binario o mantener todo en un solo lenguaje. Podés definir y medir el rendimiento por separado.</dd></div>
         <div><dt>¿Qué pasó con Anything Go?</dt><dd>El proyecto de fedeclavero adoptó el nombre Go Anything en <a href="https://github.com/fedeclavero/go-anything/releases/tag/v0.2.0">v0.2.0</a>.</dd></div>
       </dl>
     </section>
