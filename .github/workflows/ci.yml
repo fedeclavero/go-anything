@@ -38,3 +38,5 @@ jobs:
       - run: go test -race ./...
       - name: Verify Python CLI migration
         run: bash examples/python-to-go/demo.sh
+      - name: Verify whole notes application migration
+        run: bash examples/notes-app-to-go/verify.sh

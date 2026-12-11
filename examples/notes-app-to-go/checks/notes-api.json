@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "unit": "notes-api",
+  "cases": [
+    {
+      "id": "empty-list",
+      "stdin": "{\"requests\":[{\"method\":\"GET\",\"path\":\"/api/notes\",\"response_headers\":[\"Content-Type\"]}]}",
+      "expected_exit_code": 0,
+      "baseline": {
+        "argv": [
+          "./go-anything",
+          "probe-http",
+          "--",
+          "node",
+          "legacy.mjs"
+        ],
+        "inputs": [
+          "legacy.mjs",
+          "page.html",
+          "app.js"
+        ]
+      },
+      "candidate": {
+        "argv": [
+          "./go-anything",
+          "probe-http",
+          "--",
+          "./notes"
+        ],
+        "inputs": [
+          "notes",
+          "main.go",
+          "page.html",
+          "app.js"
+        ]
+      }
+    },
+    {
+      "id": "create-note",
+      "stdin": "{\"requests\":[{\"method\":\"POST\",\"path\":\"/api/notes\",\"response_headers\":[\"Content-Type\"],\"body\":\"Hola, 世界!\"}]}",
+      "expected_exit_code": 0,
+      "baseline": {
+        "argv": [
+          "./go-anything",
+          "probe-http",
+          "--",
+          "node",
+          "legacy.mjs"
+        ],
+        "inputs": [
+          "legacy.mjs",
+          "page.html",
+          "app.js"
+        ]
+      },
+      "candidate": {
+        "argv": [
+          "./go-anything",
+          "probe-http",
+          "--",
+          "./notes"
+        ],
+        "inputs": [
+          "notes",
+          "main.go",
+          "page.html",
+          "app.js"
+        ]
+      }
+    },
+    {
+      "id": "reject-empty",
+      "stdin": "{\"requests\":[{\"method\":\"POST\",\"path\":\"/api/notes\",\"response_headers\":[\"Content-Type\"]}]}",
+      "expected_exit_code": 0,
+      "baseline": {
+        "argv": [
+          "./go-anything",
+          "probe-http",
+          "--",
+          "node",
+          "legacy.mjs"
+        ],
+        "inputs": [
+          "legacy.mjs",
+          "page.html",
+          "app.js"
+        ]
+      },
+      "candidate": {
+        "argv": [
+          "./go-anything",
+          "probe-http",
+          "--",
+          "./notes"
+        ],
+        "inputs": [
+          "notes",
+          "main.go",
+          "page.html",
+          "app.js"
+        ]
+      }
+    }
+  ]
+}

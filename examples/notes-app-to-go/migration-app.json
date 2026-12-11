@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "app": "notes",
+  "units": [
+    {"id": "notes-api", "manifest": "checks/notes-api.json"},
+    {"id": "web-ui", "manifest": "checks/web-ui.json", "depends_on": ["notes-api"]}
+  ],
+  "integration": {"id": "browser-journey", "manifest": "checks/browser-journey.json"}
+}

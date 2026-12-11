@@ -16,11 +16,13 @@ import (
 	"github.com/fedeclavero/go-anything/skills/go-anything"
 )
 
-const version = "0.2.0"
+const version = "0.3.0"
 
 const usage = `Usage: go-anything <command> [options]
 
 Commands:
+  app        Verify a whole application across ordered migration units.
+  probe-http Record a local HTTP server response sequence.
   skill      Print the migration workflow for a coding agent.
   inventory  List source languages and project markers.
   capture    Run the baseline or candidate cases and write evidence.
@@ -63,6 +65,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		_, _ = io.WriteString(stdout, usage)
 		return 0
+	case "app":
+		return runApp(ctx, args, stdout, stderr)
+	case "probe-http":
+		return runHTTPProbe(ctx, args, stdout, stderr)
 	case "--version":
 		command = "version"
 	case "inventory", "capture", "compare", "gate", "mcp", "skill", "version":
@@ -136,12 +142,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, command, err)
 	}
-	if result != nil {
-		encoder := json.NewEncoder(stdout)
-		encoder.SetIndent("", "  ")
-		if err := encoder.Encode(result); err != nil {
-			return fail(stderr, command, fmt.Errorf("write result: %w", err))
-		}
+	return writeResult(stdout, stderr, command, result, status)
+}
+
+func writeResult(stdout, stderr io.Writer, command string, result any, status int) int {
+	if result == nil {
+		return status
+	}
+	encoder := json.NewEncoder(stdout)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(result); err != nil {
+		return fail(stderr, command, fmt.Errorf("write result: %w", err))
 	}
 	return status
 }

@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "unit": "web-ui",
+  "cases": [
+    {
+      "id": "html",
+      "stdin": "{\"requests\":[{\"method\":\"GET\",\"path\":\"/\",\"response_headers\":[\"Content-Type\"]}]}",
+      "expected_exit_code": 0,
+      "baseline": {
+        "argv": [
+          "./go-anything",
+          "probe-http",
+          "--",
+          "node",
+          "legacy.mjs"
+        ],
+        "inputs": [
+          "legacy.mjs",
+          "page.html",
+          "app.js"
+        ]
+      },
+      "candidate": {
+        "argv": [
+          "./go-anything",
+          "probe-http",
+          "--",
+          "./notes"
+        ],
+        "inputs": [
+          "notes",
+          "main.go",
+          "page.html",
+          "app.js"
+        ]
+      }
+    },
+    {
+      "id": "javascript",
+      "stdin": "{\"requests\":[{\"method\":\"GET\",\"path\":\"/app.js\",\"response_headers\":[\"Content-Type\"]}]}",
+      "expected_exit_code": 0,
+      "baseline": {
+        "argv": [
+          "./go-anything",
+          "probe-http",
+          "--",
+          "node",
+          "legacy.mjs"
+        ],
+        "inputs": [
+          "legacy.mjs",
+          "page.html",
+          "app.js"
+        ]
+      },
+      "candidate": {
+        "argv": [
+          "./go-anything",
+          "probe-http",
+          "--",
+          "./notes"
+        ],
+        "inputs": [
+          "notes",
+          "main.go",
+          "page.html",
+          "app.js"
+        ]
+      }
+    }
+  ]
+}

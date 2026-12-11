@@ -71,8 +71,8 @@ type recordedCase struct {
 // Capture runs each case twice on one side and publishes evidence atomically if
 // the outcomes and input fingerprints agree.
 func Capture(ctx context.Context, root, manifestPath, side string) (CaptureResult, error) {
-	if side != "baseline" && side != "candidate" {
-		return CaptureResult{}, errors.New("side must be baseline or candidate")
+	if err := validateSide(side); err != nil {
+		return CaptureResult{}, err
 	}
 	if err := ctx.Err(); err != nil {
 		return CaptureResult{}, err
@@ -89,6 +89,23 @@ func Capture(ctx context.Context, root, manifestPath, side string) (CaptureResul
 	}
 	m, manifestHash, err := loadManifest(project, manifestPath)
 	if err != nil {
+		return CaptureResult{}, err
+	}
+	return captureManifest(ctx, project, manifestPath, m, manifestHash, side)
+}
+
+func validateSide(side string) error {
+	if side != "baseline" && side != "candidate" {
+		return errors.New("side must be baseline or candidate")
+	}
+	return nil
+}
+
+func captureManifest(ctx context.Context, project *os.Root, manifestPath string, m manifest, manifestHash, side string) (CaptureResult, error) {
+	if err := ctx.Err(); err != nil {
+		return CaptureResult{}, err
+	}
+	if err := verifyManifest(project, manifestPath, manifestHash); err != nil {
 		return CaptureResult{}, err
 	}
 	if dir, err := openEvidenceDir(project, m.Unit, false); err == nil {
@@ -184,6 +201,10 @@ func Compare(ctx context.Context, root, manifestPath string) (Comparison, error)
 	if err != nil {
 		return Comparison{}, err
 	}
+	return compareManifest(ctx, project, manifestPath, m, manifestHash)
+}
+
+func compareManifest(ctx context.Context, project *os.Root, manifestPath string, m manifest, manifestHash string) (Comparison, error) {
 	dir, err := openEvidenceDir(project, m.Unit, false)
 	if err != nil {
 		return Comparison{}, fmt.Errorf("evidence for %q: %w", m.Unit, err)

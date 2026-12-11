@@ -123,6 +123,14 @@ func Run(ctx context.Context, root, version string, allowExec bool) error {
 		Annotations: readOnly,
 	}, compare)
 
+	executes := &mcp.ToolAnnotations{
+		ReadOnlyHint:    false,
+		DestructiveHint: new(true),
+		IdempotentHint:  false,
+		OpenWorldHint:   new(true),
+	}
+	addAppTools(server, path, checkRoot, readOnly, executes, allowExec)
+
 	if allowExec {
 		mcp.AddTool(server, &mcp.Tool{
 			Name:        "capture",
@@ -136,12 +144,7 @@ func Run(ctx context.Context, root, version string, allowExec bool) error {
 				},
 				"required":["side"]
 			}`),
-			Annotations: &mcp.ToolAnnotations{
-				ReadOnlyHint:    false,
-				DestructiveHint: new(true),
-				IdempotentHint:  false,
-				OpenWorldHint:   new(true),
-			},
+			Annotations: executes,
 		}, func(ctx context.Context, _ *mcp.CallToolRequest, args captureArgs) (*mcp.CallToolResult, migrate.CaptureResult, error) {
 			if err := checkRoot(); err != nil {
 				return nil, migrate.CaptureResult{}, err

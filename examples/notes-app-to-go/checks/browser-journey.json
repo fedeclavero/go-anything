@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "unit": "browser-journey",
+  "cases": [
+    {
+      "id": "add-and-read-note",
+      "stdin": "{\"requests\":[{\"method\":\"GET\",\"path\":\"/\",\"response_headers\":[\"Content-Type\"]},{\"method\":\"GET\",\"path\":\"/app.js\",\"response_headers\":[\"Content-Type\"]},{\"method\":\"POST\",\"path\":\"/api/notes\",\"response_headers\":[\"Content-Type\"],\"body\":\"Hola, 世界!\"},{\"method\":\"GET\",\"path\":\"/api/notes\",\"response_headers\":[\"Content-Type\"]}]}",
+      "expected_exit_code": 0,
+      "baseline": {
+        "argv": [
+          "./go-anything",
+          "probe-http",
+          "--",
+          "node",
+          "legacy.mjs"
+        ],
+        "inputs": [
+          "legacy.mjs",
+          "page.html",
+          "app.js"
+        ]
+      },
+      "candidate": {
+        "argv": [
+          "./go-anything",
+          "probe-http",
+          "--",
+          "./notes"
+        ],
+        "inputs": [
+          "notes",
+          "main.go",
+          "page.html",
+          "app.js"
+        ]
+      }
+    }
+  ]
+}

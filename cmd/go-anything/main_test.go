@@ -111,6 +111,7 @@ func TestBinary(t *testing.T) {
 		if len(resources.Resources) != 1 || resources.Resources[0].URI != uri {
 			t.Fatalf("unexpected MCP resources: %+v", resources)
 		}
+		assertToolError(t, session, ctx, "app_status", map[string]any{"plan": "../migration-app.json"}, "must stay within")
 		guide, err := session.ReadResource(ctx, &mcp.ReadResourceParams{URI: uri})
 		if err != nil {
 			t.Fatal(err)
@@ -259,16 +260,16 @@ func assertTools(t *testing.T, session *mcp.ClientSession, ctx context.Context, 
 	var names []string
 	for _, tool := range list.Tools {
 		names = append(names, tool.Name)
-		executes := tool.Name == "capture"
+		executes := slices.Contains([]string{"capture", "app_capture", "app_verify"}, tool.Name)
 		hints := tool.Annotations
 		if hints == nil || hints.ReadOnlyHint == executes || hints.IdempotentHint == executes ||
 			hints.DestructiveHint == nil || *hints.DestructiveHint != executes || hints.OpenWorldHint == nil || *hints.OpenWorldHint != executes || tool.OutputSchema == nil {
 			t.Fatalf("unexpected tool metadata for %s: %+v", tool.Name, tool)
 		}
 	}
-	want := []string{"compare", "gate", "inventory"}
+	want := []string{"app_status", "compare", "gate", "inventory"}
 	if allowExec {
-		want = append(want, "capture")
+		want = append(want, "app_capture", "app_verify", "capture")
 	}
 	slices.Sort(names)
 	slices.Sort(want)
